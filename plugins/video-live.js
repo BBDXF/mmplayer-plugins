@@ -110,6 +110,15 @@ function lvAll(start) {
   }
   return out;
 }
+// One source only (host 换源 asks per source): same shape as lvAll.
+function lvOne(id, start) {
+  var srcs = lvSources(), i;
+  for (i = 0; i < srcs.length; i++) if (srcs[i].id === id) {
+    try {return [{src: srcs[i], channels: lvLoad(srcs[i], start), error: ''}];}
+    catch (e) {return [{src: srcs[i], channels: null, error: lvErr(e)}];}
+  }
+  return [];
+}
 function lvItem(srcId, key, ch) {
   return {id: srcId + ':' + key, title: ch.name, artist: ch.group || '其他', artwork: ch.logo || '', duration: 0, live: true,
     extra: {kind: 'live', url: ch.url, tvgName: ch.tvgName || '', group: ch.group || '其他'}};
@@ -190,7 +199,7 @@ function lvLines(item, all) {
   return out;
 }
 var plugin = {
-  id: 'mm.video.live', name: 'IPTV 直播', version: '1.2.1', author: 'MMPlayerEx',
+  id: 'mm.video.live', name: 'IPTV 直播', version: '1.3.0', author: 'MMPlayerEx',
   description: '直播电视（IPTV）：内置四份 GitHub 持续更新的频道表（综合精选 / 央视卫视 / 精选目录 / 联通高清），按来源与分组浏览、频道名搜索；同名频道在多个来源 / 列表下重复出现时，它们是同一频道的不同线路——用播放器「线路」按钮切换（按流地址去重，当前频道排首位）；粘贴 M3U 地址可当频道表浏览，粘贴 m3u8 / ts 流地址直接播放，粘贴频道名直接定位；userVariables.url 可配置任意自定义 M3U 地址（设置后只用它）。频道表缓存 24 小时，拉取失败自动用旧缓存，raw.githubusercontent 不通时走 jsdelivr 镜像。怪癖：频道能否播放取决于网络——移动 / 联通 / IPv6 源在不同网络下互有胜负（部分频道需国内网络或 IPv6）；无 EPG / 回看；清晰度跟随流本身。',
   type: 'video',
   userVariables: [{key: 'url', name: '自定义 M3U 地址', hint: '留空使用内置源；填任意 M3U 直播列表地址（如 iptv-org 的国家列表），设置后只使用该源'}],
@@ -225,9 +234,15 @@ var plugin = {
     }
     throw new Error('未知分类：' + c);
   },
-  search: function (keyword, page) {
+  // The lists as host-visible sources (spec v3 getSources): the host's 换源 searches each list by channel name.
+  getSources: function () {
+    var ss = lvSources(), out = [], i;
+    for (i = 0; i < ss.length; i++) out.push({id: ss[i].id, label: ss[i].name});
+    return out;
+  },
+  search: function (keyword, page, type, sourceId) {
     var start = Date.now(), p = Math.max(1, Number(page) || 1), k = String(keyword || '').toLowerCase();
-    var all = lvAll(start), items = [], i, j, list, ch, keys;
+    var all = sourceId ? lvOne(String(sourceId), start) : lvAll(start), items = [], i, j, list, ch, keys;
     for (i = 0; i < all.length; i++) {
       if (!all[i].channels) continue; // partial results beat an error
       list = all[i].channels;

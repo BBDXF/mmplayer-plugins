@@ -4,8 +4,8 @@
 // "线路名$$$第1集$url#第2集$url" and are split here; direct m3u8 links, mpv plays them natively.
 // Each site (built-ins, userVariables.mirrors lines, or the single userVariables.url) is an independent
 // RESOURCE: the first row of the online page's categories picks the site; item ids carry the site key
-// (cmv:<key>:<vid>) so a vod_id is never resolved against another site. Switching an item to another site is a
-// getLines entry (x:<key>) that searches the other site by TITLE, never by id. Legacy ids without a key resolve
+// (cmv:<key>:<vid>) so a vod_id is never resolved against another site. Switching an item to another site is the host's 换源:
+// it searches every getSources() entry by TITLE (search(…, sourceId)), never by id. Legacy ids without a key resolve
 // against the first site.
 // Spec v3 lines: getLines lists the play sources carrying the current episode; the player's
 // 线路 button switches them via the lineId parameter of getMediaSource. The album (and the
@@ -151,9 +151,9 @@ function cmVodItem(v, site) {
     description: cmTrim(v.vod_blurb) || '', extra: cmExtra(site, {kind: 'cms', vid: vid})};
   return item;
 }
-function cmEpItem(site, vid, pic, s, e, ep, srcName) {
+function cmEpItem(site, vid, pic, s, e, ep, srcName, vtitle) {
   return {id: 'cme:' + site.key + ':' + vid + ':' + s + ':' + e, title: cmTrim(ep.name) || ('第' + (e + 1) + '集'), artist: srcName,
-    artwork: pic, duration: 0, extra: cmExtra(site, {kind: 'cms-ep', vid: vid, s: s, e: e, url: ep.url})};
+    artwork: pic, duration: 0, query: vtitle, extra: cmExtra(site, {kind: 'cms-ep', vid: vid, s: s, e: e, url: ep.url})};
 }
 // ---- site data ---------------------------------------------------------------------------------------
 // Class tree from ac=list (cached 6 h per site). cap = request timeout; failure -> [].
@@ -175,32 +175,10 @@ function cmDetail(vid, start, site) {
   storage.set(key, {ts: Date.now(), vod: d.list[0]});
   return d.list[0];
 }
-// Title normalisation for cross-site matching: lowercase, no spaces / punctuation.
-function cmNormTitle(s) {return cmTrim(s).toLowerCase().replace(/[\s\u3000·•・:：,，.。!！?？'"“”‘’()（）\[\]【】《》\-_~]+/g, '');}
-// Search `site` by title; best matching vod (exact normalized title > prefix > contains) that has play urls, or null.
-function cmMatchTitle(site, title, start) {
-  var want = cmNormTitle(title), d, i, n, best = null, rank = 9, r;
-  if (!want) return null;
-  d = cmGet({ac: 'detail', wd: cmTrim(title), pg: 1, pagesize: CM_PAGE}, start, site.base);
-  for (i = 0; i < d.list.length; i++) {
-    n = cmNormTitle(d.list[i].vod_name);
-    r = n === want ? 0 : (n.indexOf(want) === 0 || want.indexOf(n) === 0) ? 1 : (n.indexOf(want) >= 0 || want.indexOf(n) >= 0) ? 2 : 9;
-    if (r < rank && cmEpCount(cmEps(d.list[i]))) {rank = r; best = d.list[i];}
-  }
-  return rank < 9 ? best : null;
-}
-function cmMime(u) {
-  u = String(u).split(/[?#]/)[0];
-  if (/\.m3u8$/i.test(u)) return 'application/x-mpegURL';
-  if (/\.mp4$/i.test(u)) return 'video/mp4';
-  if (/\.flv$/i.test(u)) return 'video/x-flv';
-  if (/\.ts$/i.test(u)) return 'video/mp2t';
-  return '';
-}
 // ---- plugin ------------------------------------------------------------------------------------------
 var plugin = {
   id: 'mm.video.cms', name: 'MacCMS 影视', version: '1.3.0', author: 'MMPlayerEx',
-  description: 'MacCMS V10（苹果CMS）影视站：内置量子 / 非凡 / 电影天堂 / 光速 / 素博 / 暴风 / 极速资源站，每个站是独立的资源——在线页第一排分类即站点，点击切换，第二排是该站的分类；关键词搜索作用于当前浏览的站；影片条目点开即播（自动选 m3u8 播放源），多集影片可从条目菜单「打开专辑」选集；播放器「线路」菜单列出本站的其他播放源，以及其他站点（按片名搜索匹配，不按 ID）；粘贴 m3u8 / mp4 / flv 流地址直接播放，粘贴影片详情页链接或影片 ID 直接打开。userVariables.url 可指向任意 MacCMS 站点（根地址或完整 provide/vod 接口地址，需在后台开启视频 API），填写后只用这一个站；mirrors 每行一个额外站点，排在内置之前。怪癖：播放地址是采集来的 m3u8 直链，部分 CDN 仅限国内网络；各站片库和影片 ID 不同，同一影片在不同站是不同条目；无播放记录 / 续播；无清晰度选择（跟随流本身）；分类与详情有缓存（6 小时 / 30 分钟）。',
+  description: 'MacCMS V10（苹果CMS）影视站：内置量子 / 非凡 / 电影天堂 / 光速 / 素博 / 暴风 / 极速资源站，每个站是独立的资源——在线页第一排分类即站点，点击切换，第二排是该站的分类；关键词搜索作用于当前浏览的站；影片条目点开即播（自动选 m3u8 播放源），多集影片可从条目菜单「打开专辑」选集；播放器「线路」菜单列出本站的其他播放源；播放器的「换源」会在其他站点按片名搜索同名影片（不按 ID）；粘贴 m3u8 / mp4 / flv 流地址直接播放，粘贴影片详情页链接或影片 ID 直接打开。userVariables.url 可指向任意 MacCMS 站点（根地址或完整 provide/vod 接口地址，需在后台开启视频 API），填写后只用这一个站；mirrors 每行一个额外站点，排在内置之前。怪癖：播放地址是采集来的 m3u8 直链，部分 CDN 仅限国内网络；各站片库和影片 ID 不同，同一影片在不同站是不同条目；无播放记录 / 续播；无清晰度选择（跟随流本身）；分类与详情有缓存（6 小时 / 30 分钟）。',
   type: 'video',
   userVariables: [
     {key: 'url', name: '站点地址', hint: 'MacCMS 站点根地址（如 http://192.168.1.8:8090）或完整接口地址（…/api.php/provide/vod/）；填写后只使用这一个站'},
@@ -246,8 +224,14 @@ var plugin = {
     for (i = 0; i < d.list.length; i++) items.push(cmVodItem(d.list[i], site));
     return {items: items, hasMore: p < Number(d.pagecount || 1)};
   },
-  search: function (keyword, page) {
-    var start = Date.now(), p = Math.max(1, Number(page) || 1), wd = cmTrim(keyword), site = cmSiteOf(String(storage.get('cm.cur') || ''), '');
+  // The sites as host-visible sources (spec v3 getSources): the host's 换源 searches each of them by name.
+  getSources: function () {
+    var ss = cmSites(), out = [], i;
+    for (i = 0; i < ss.length; i++) out.push({id: ss[i].key, label: ss[i].name});
+    return out;
+  },
+  search: function (keyword, page, type, sourceId) {
+    var start = Date.now(), p = Math.max(1, Number(page) || 1), wd = cmTrim(keyword), site = cmSiteOf(sourceId ? String(sourceId) : String(storage.get('cm.cur') || ''), '');
     if (!wd) throw new Error('请输入搜索关键词');
     var d = cmGet({ac: 'detail', wd: wd, pg: p, pagesize: CM_PAGE}, start, site.base), items = [], i;
     for (i = 0; i < d.list.length; i++) items.push(cmVodItem(d.list[i], site));
@@ -302,36 +286,26 @@ var plugin = {
     // (spec v3). A trailing source index still resolves an explicit line for ids saved by older versions.
     if (s < 0 || s >= eps.length) s = cmPrefSrc(eps);
     var src = eps[s], items = [], j, lo = (p - 1) * 40, hi = Math.min(src.eps.length, p * 40);
-    for (j = lo; j < hi; j++) items.push(cmEpItem(site, vid, pic, s, j, src.eps[j], src.name));
+    for (j = lo; j < hi; j++) items.push(cmEpItem(site, vid, pic, s, j, src.eps[j], src.name, title));
     var meta = {id: id, title: pid.rest[1] == null ? title : (title + ' · ' + src.name), artist: cmTrim(vod.vod_remarks) || '', artwork: pic, count: src.eps.length, description: cmTrim(vod.vod_blurb) || '', extra: cmExtra(site, {kind: 'cms', vid: vid, s: s})};
     return {album: meta, items: items, hasMore: p * 40 < src.eps.length};
   },
-  // Spec v3 lines: this site's play sources carrying the current episode (preferred first; id = source index),
-  // then every OTHER site (id x:<key>, resolved by title search only when picked).
+  // Spec v3 lines: this site's play sources carrying the current episode (preferred first; id = source index).
+  // Other sites are NOT lines: the host's 换源 searches them by name through getSources + search(…, sourceId).
   getLines: function (item) {
     var ex = (item && item.extra) || {}, e = Number(ex.e) || 0;
     if (!ex.vid) return [];
-    var site = cmItemSite(ex), eps = cmEps(cmDetail(String(ex.vid), Date.now(), site)), out = [], i, pref = cmPrefSrc(eps), ss = cmSites();
+    var site = cmItemSite(ex), eps = cmEps(cmDetail(String(ex.vid), Date.now(), site)), out = [], i, pref = cmPrefSrc(eps);
     for (i = 0; i < eps.length; i++) if (eps[i].eps.length > e && i === pref) out.push({id: String(i), label: eps[i].name});
     for (i = 0; i < eps.length; i++) if (eps[i].eps.length > e && i !== pref) out.push({id: String(i), label: eps[i].name});
-    for (i = 0; i < ss.length; i++) if (ss[i].key !== site.key) out.push({id: 'x:' + ss[i].key, label: ss[i].name + '（同名搜索）'});
     return out;
   },
   getMediaSource: function (item, qualityId, lineId) {
     var ex = (item && item.extra) || {}, url = cmTrim(ex.url), eps = null, i, s = ex.s || 0, e = ex.e || 0, line = null;
-    var lid = lineId == null ? '' : String(lineId), site, vod, other, now = Date.now();
+    var lid = lineId == null ? '' : String(lineId), site, now = Date.now();
     if (ex.vid) { // vod / episode item: detail is cached, so backups from other play sources are free
       site = cmItemSite(ex);
-      if (lid.indexOf('x:') === 0) { // another site: find the same title there by name
-        other = cmSiteOf(lid.slice(2), '');
-        vod = cmMatchTitle(other, cmTrim(cmDetail(String(ex.vid), now, site).vod_name) || cmTrim(item.title), now);
-        if (!vod) throw new Error('该站没有找到同名影片：' + other.name);
-        eps = cmEps(vod);
-        s = cmPrefSrc(eps);
-        e = Math.min(e, eps[s].eps.length - 1);
-        url = eps[s].eps[e].url;
-        line = {id: lid, label: other.name + '（同名搜索）'};
-      } else {
+      {
         eps = cmEps(cmDetail(ex.vid, now, site));
         if (!eps.length) throw new Error('影片没有播放地址');
         if (lid) { // host line switch: that source, same episode
