@@ -278,13 +278,9 @@ var plugin = {
     var p = biliPlay(song), v = biliPickVideo(p.videos, qualityId);
     if (v) {
       var a = p.audio[0]; // best audio stream; played as an external track next to the picture
-      return {
-        kind:'video', url:v.baseUrl || v.base_url, audioUrl:a ? (a.baseUrl || a.base_url) : undefined,
-        headers:biliHeaders(null), backupUrls:v.backupUrl || v.backup_url || [], audioBackupUrls:a ? (a.backupUrl || a.backup_url || []) : [],
-        quality:{id:String(v.id), label:biliVLabel(v.id)}, mime:'video/mp4', width:v.width || undefined, height:v.height || undefined, fps:Number(v.frameRate || v.frame_rate) || undefined
-      };
+      return {kind:'video', url:v.baseUrl || v.base_url, audioUrl:a ? (a.baseUrl || a.base_url) : undefined, headers:biliHeaders(null), backupUrls:v.backupUrl || v.backup_url || []};
     }
-    if (p.durl.length) return {kind:'video', url:p.durl[0].url, headers:biliHeaders(null), backupUrls:p.durl[0].backup_url || [], quality:{id:'default', label:'默认清晰度'}, mime:'video/mp4'};
+    if (p.durl.length) return {kind:'video', url:p.durl[0].url, headers:biliHeaders(null), backupUrls:p.durl[0].backup_url || []};
     throw new Error('视频没有可播放的流；可能需要登录/大会员、地区受限或已失效');
   }
 };

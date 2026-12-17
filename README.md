@@ -91,19 +91,15 @@ MMPlayerEx 沿用 andyplayer 的单文件插件格式，并在其上加入 **视
 getMediaSource: function (item, qualityId) {
   return {
     url: 'https://...',            // 必填：主流，仅接受 http(s)
-    kind: 'video',                 // 'audio' | 'video'；缺省 = 按插件 type（music→audio，video→video）
+    kind: 'video',                 // 可选：'audio' | 'video'；缺省 = 按插件 type（music→audio，video→video）
     audioUrl: 'https://...',       // 可选：分离的音频流（DASH）；宿主作为外挂音轨与 url 同步播放
-    headers: {'User-Agent': '...', Referer: '...'},  // 对 url 与 audioUrl 都生效
-    backupUrls: [],                // 主流失败时依序尝试
-    audioBackupUrls: [],           // audioUrl 的备用地址
-    quality: {id: '80', label: '1080P'},             // 实际返回的档位
-    mime: 'video/mp4',
-    width: 1920, height: 1080, fps: 30,              // 可选：视频信息，用于详情展示
-    subtitles: [{url: '...', lang: 'zh', label: '中文'}],  // 可选：外挂字幕（srt / vtt / ass）
-    live: false
+    headers: {'User-Agent': '...', Referer: '...'},  // 可选：对 url 与 audioUrl 都生效
+    backupUrls: []                 // 可选：主流失败时依序尝试
   };
 }
 ```
+
+其余字段（如旧插件返回的 `quality`、`mime`）宿主一律忽略，可以不写。字幕、分辨率等信息暂不纳入规范，等宿主支持后再加。
 
 规则：
 
@@ -118,7 +114,7 @@ getMediaSource: function (item, qualityId) {
 - `type:'video'` 的插件列在“在线”页的 **视频** 分类；`music` 列在 **音乐**，`lyrics` 列在 **歌词**；每个分类只搜索当前选中的来源。
 - 打开分类先显示 `getRecommendCategories()` + `recommend()` 的推荐内容。
 - 视频条目在列表中的“类型”列标记为 视频；封面缺省时显示 video 图标（音乐为 music 图标）。
-- 播放视频条目时，宿主把 `url` 交给 mpv，`audioUrl` 作为外挂音轨，`headers` 按 mpv 选项传入；播放界面与本地视频一致（全屏、拖动、音量）。
+- 播放视频条目时，宿主把 `url` 交给 mpv，`audioUrl` 作为外挂音轨，`headers`、`backupUrls` 与音乐插件处理方式相同；播放界面与本地视频一致（全屏、拖动、音量）。
 
 ## 7. 宿主支持度（MMPlayerEx）
 
@@ -126,7 +122,6 @@ getMediaSource: function (item, qualityId) {
 |---|---|
 | `type:'video'` 插件加载、管理、在“在线”页的视频分类中推荐 / 搜索 / 合集 | 已支持 |
 | `getMediaSource` 的 `kind:'video'` / `audioUrl` 播放 | 规划中（本规范先行，插件可按此编写） |
-| `subtitles` 外挂字幕 | 规划中 |
 | `login` 网页登录取 Cookie | 暂不支持，请手动把 Cookie 粘贴到插件设置 |
 
 ## 8. 编写清单
