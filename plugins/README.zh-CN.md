@@ -36,8 +36,8 @@
 | `music-wikimedia.js` | `mm.music.wikimedia` | 音乐 | 维基共享资源公有版权 / CC 音频，常有 FLAC/OGG 原文件；MediaWiki API；匿名可用 | Wikimedia Commons |
 | `video-bilibili.js` | `mm.video.bilibili` | 视频 | 哔哩哔哩视频：热门 / 分区排行 / 搜索，解析 BV、UP 合集、收藏夹链接；DASH 画面流 + 音频流（外挂音轨），可选清晰度；可选登录 Cookie 解锁收藏夹与高清 | 哔哩哔哩 |
 | `video-invidious.js` | `mm.video.invidious` | 视频 | YouTube 视频：经 Invidious 公共实例热门 / 流行 / 关键词搜索，解析视频与播放列表链接；DASH 画面流 + 音频流（外挂音轨）多档清晰度，混合流兜底，Piped 接口救底；实例故障切换 + 健康记忆，设置可配自定义实例（优先尝试），大响应缓存 45 分钟 | Invidious / Piped |
-| `video-live.js` | `mm.video.live` | 视频 | IPTV 直播：内置 fanmingming 三份频道表（移动 ITV / 联通高清 / IPv6），按来源与分组浏览、频道名搜索；同名频道跨列表合并为同一频道的线路（播放器「线路」按钮切换）；粘贴 M3U 地址当频道表、m3u8 / ts 流地址直接播放、频道名直接定位；设置可配自定义 M3U 地址；频道表缓存 24 小时 + 旧缓存兜底 + jsdelivr 镜像 | fanmingming/live（GitHub） |
-| `video-cms.js` | `mm.video.cms` | 视频 | MacCMS V10 影视站：内置量子 / 最大 / 暴风资源站，分类浏览 + 关键词搜索；影片点开即播（自动选 m3u8 线路），多集影片「打开专辑」选集，其他播放源经播放器「线路」按钮切换（跨线路自动备份）；粘贴流地址、详情页链接或影片 ID 直接打开；设置可配任意 MacCMS 站点或镜像接口；分类缓存 6 小时、详情缓存 30 分钟 | MacCMS provide/vod |
+| `video-live.js` | `mm.video.live` | 视频 | IPTV 直播：内置四份 GitHub 持续更新的频道表（综合精选 / 央视卫视 / 精选目录 / 联通高清），按来源与分组浏览、频道名搜索；同名频道跨列表合并为同一频道的线路（播放器「线路」按钮切换）；粘贴 M3U 地址当频道表、m3u8 / ts 流地址直接播放、频道名直接定位；设置可配自定义 M3U 地址；频道表缓存 24 小时 + 旧缓存兜底 + jsdelivr 镜像 | fanmingming/live（GitHub） |
+| `video-cms.js` | `mm.video.cms` | 视频 | MacCMS V10 影视站：内置量子 / 非凡 / 电影天堂 / 光速 / 素博 / 暴风 / 极速资源站，分类浏览 + 关键词搜索；影片点开即播（自动选 m3u8 线路），多集影片「打开专辑」选集，其他播放源经播放器「线路」按钮切换（跨线路自动备份）；粘贴流地址、详情页链接或影片 ID 直接打开；设置可配任意 MacCMS 站点或镜像接口；分类缓存 6 小时、详情缓存 30 分钟 | MacCMS provide/vod |
 
 ## 免责声明
 

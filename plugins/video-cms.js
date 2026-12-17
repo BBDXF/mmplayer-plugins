@@ -16,9 +16,13 @@ var CM_PAGE = 20; // items per page handed to the host
 var CM_CLASS_TTL = 21600000; // 6 h, categories change rarely
 var CM_DET_TTL = 1800000; // 30 min, vod detail (play urls are stable)
 var CM_SITES = [
-  {name: '量子资源', url: 'http://cj.lziapi.com/api.php/provide/vod/'},
-  {name: '最大资源', url: 'http://zuidazy.me/api.php/provide/vod/'},
-  {name: '暴风资源', url: 'https://bfzyapi.com/api.php/provide/vod/'}
+  {name: '量子资源', url: 'https://cj.lziapi.com/api.php/provide/vod/'},
+  {name: '非凡资源', url: 'https://api.ffzyapi.com/api.php/provide/vod/'},
+  {name: '电影天堂', url: 'https://caiji.dyttzyapi.com/api.php/provide/vod/'},
+  {name: '光速资源', url: 'https://api.guangsuapi.com/api.php/provide/vod/'},
+  {name: '素博资源', url: 'https://subocaiji.com/api.php/provide/vod/'},
+  {name: '暴风资源', url: 'https://bfzyapi.com/api.php/provide/vod/'},
+  {name: '极速资源', url: 'https://jszyapi.com/api.php/provide/vod/'}
 ];
 var cmUsed = ''; // base url of the last successful request (for cache keys)
 function cmErr(e) {return String((e && e.message) || e);}
@@ -165,8 +169,8 @@ function cmMime(u) {
 }
 // ---- plugin ------------------------------------------------------------------------------------------
 var plugin = {
-  id: 'mm.video.cms', name: 'MacCMS 影视', version: '1.1.0', author: 'MMPlayerEx',
-  description: 'MacCMS V10（苹果CMS）影视站：内置量子 / 最大 / 暴风资源站，分类浏览 + 关键词搜索；影片条目点开即播（自动选 m3u8 线路），多集影片可从条目菜单「打开专辑」选集（专辑只列首选线路的分集），同一影片的其他播放源通过播放器「线路」按钮切换，跨线路地址同时作为备份；粘贴 m3u8 / mp4 / flv 流地址直接播放，粘贴影片详情页链接或影片 ID 直接打开。userVariables.url 可指向任意 MacCMS 站点（根地址或完整 provide/vod 接口地址，需在后台开启视频 API）；userVariables.mirrors 每行一个额外接口地址，按顺序在内置资源站之前尝试。怪癖：资源站的播放地址是采集来的 m3u8 直链，部分 CDN 仅限国内网络（最大资源的线路海外也可达，但其接口不支持关键词搜索）；无播放记录 / 续播；无清晰度选择（跟随流本身）；分类与详情有缓存（6 小时 / 30 分钟）。',
+  id: 'mm.video.cms', name: 'MacCMS 影视', version: '1.2.0', author: 'MMPlayerEx',
+  description: 'MacCMS V10（苹果CMS）影视站：内置量子 / 非凡 / 电影天堂 / 光速 / 素博 / 暴风 / 极速资源站，分类浏览 + 关键词搜索；影片条目点开即播（自动选 m3u8 线路），多集影片可从条目菜单「打开专辑」选集（专辑只列首选线路的分集），同一影片的其他播放源通过播放器「线路」按钮切换，跨线路地址同时作为备份；粘贴 m3u8 / mp4 / flv 流地址直接播放，粘贴影片详情页链接或影片 ID 直接打开。userVariables.url 可指向任意 MacCMS 站点（根地址或完整 provide/vod 接口地址，需在后台开启视频 API）；userVariables.mirrors 每行一个额外接口地址，按顺序在内置资源站之前尝试。怪癖：资源站的播放地址是采集来的 m3u8 直链，部分 CDN 仅限国内网络（最大资源的线路海外也可达，但其接口不支持关键词搜索）；无播放记录 / 续播；无清晰度选择（跟随流本身）；分类与详情有缓存（6 小时 / 30 分钟）。',
   type: 'video',
   userVariables: [
     {key: 'url', name: '站点地址', hint: 'MacCMS 站点根地址（如 http://192.168.1.8:8090）或完整接口地址（…/api.php/provide/vod/）；留空使用内置资源站'},
