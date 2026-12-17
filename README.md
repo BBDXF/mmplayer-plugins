@@ -94,12 +94,14 @@ getMediaSource: function (item, qualityId) {
     kind: 'video',                 // 可选：'audio' | 'video'；缺省 = 按插件 type（music→audio，video→video）
     audioUrl: 'https://...',       // 可选：分离的音频流（DASH）；宿主作为外挂音轨与 url 同步播放
     headers: {'User-Agent': '...', Referer: '...'},  // 可选：对 url 与 audioUrl 都生效
-    backupUrls: []                 // 可选：主流失败时依序尝试
+    backupUrls: [],                // 可选：主流失败时依序尝试
+    quality: {id: '80', label: '1080P'},  // 可选：实际返回的档位（音频 / 视频插件通用）
+    mime: 'video/mp4'              // 可选：主流的 MIME（音频插件如 'audio/mp4'）
   };
 }
 ```
 
-其余字段（如旧插件返回的 `quality`、`mime`）宿主一律忽略，可以不写。字幕、分辨率等信息暂不纳入规范，等宿主支持后再加。
+`kind`、`quality`、`mime` 对音频与视频插件都保留；其中 `quality`、`mime` 目前宿主只读取、不影响播放，可以不写。字幕、分辨率等信息暂不纳入规范，等宿主支持后再加。
 
 规则：
 
