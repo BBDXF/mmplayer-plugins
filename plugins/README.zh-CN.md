@@ -16,28 +16,19 @@
 
 | 文件 | 插件 id | 类型 | 功能 | 第三方服务 |
 |---|---|---|---|---|
-| `music-5sing.js` | `mm.music.5sing` | 音乐 | 5sing（中国原创音乐基地）原创 / 翻唱 / 伴奏；sq/hq/lq 三档；匿名可用 | 5sing（酷狗） |
-| `music-audius.js` | `mm.music.audius` | 音乐 | Audius 去中心化音乐平台源（欧美独立 / 电子为主）：推荐（trending 热门曲目）+ 流派分类浏览、歌曲搜索；免费曲目即完整 MP3 320K；可选 apiKey 仅个别受限曲目需要；歌词先试 Audius lrc 接口，落空再查 LRCLIB | Audius（+ LRCLIB 兜底） |
 | `music-bilibili.js` | `mm.music.bilibili` | 音乐 | 搜索 / 推荐 / 播放 B 站视频音频；可选登录 Cookie 解锁收藏夹与合集 | 哔哩哔哩 |
-| `music-ccmixter.js` | `mm.music.ccmixter` | 音乐 | ccMixter CC 混音池：搜索 + FLAC/OGG/MP3 下载；匿名可用，无需登录 | ccMixter |
-| `music-fma.js` | `mm.music.fma` | 音乐 | Free Music Archive CC 免费音乐，多为 320K MP3（部分 FLAC）；匿名可用，无需登录 | Free Music Archive |
+| `music-hub.js` | `mm.music.hub` | 音乐 | 音乐聚合（参考洛雪的音源列表）：网易云（含无损镜像）/ 酷我 / 酷狗 / QQ音乐 合并在一个插件里；在线页“站点 / 平台”下拉选平台，或选“聚合”同时搜索全部平台（交错合并、去重）；各平台可选 Cookie；播放器“换源”可在其他平台找同一首歌 | MMPlayerEx |
 | `music-fnos.js` | `mm.music.fnos` | 音乐 | 飞牛 fnOS 自建音乐库：搜索 / 浏览 NAS 本地曲库并直出服务器原始文件（不转码，多为无损 FLAC/DSF），歌词来自服务器；需填服务器地址 + 用户名 + 密码；无匿名模式 | fnOS 飞牛音乐（自建） |
-| `music-internetarchive.js` | `mm.music.internetarchive` | 音乐 | 互联网档案馆音频：公有版权 / 独立厂牌 / 现场录音，常有 FLAC；条目检索并展开为单曲；匿名可用 | Internet Archive |
 | `music-invidious.js` | `mm.music.invidious` | 音乐 | 经 Invidious 公共实例播放 YouTube 音频（4 个硬编码实例，失效自动换）；Piped 兜底；设置可配自定义实例（优先尝试）；无 Cookie、无歌词 | Invidious 实例（+ Piped 兜底） |
-| `music-jamendo.js` | `mm.music.jamendo` | 音乐 | Jamendo CC 独立音乐：走带逐路径签名的公开接口，约 128–160kbps VBR 整首下载；匿名可用，无需 client_id | Jamendo |
-| `music-kugou.js` | `mm.music.kugou` | 音乐 | 酷狗搜索 / 播放地址解析 / 歌词 / 榜单；可选 Cookie 解锁 VIP / 更高音质；匿名可播完整 128K | 酷狗（m.kugou.com） |
-| `music-kuwo.js` | `mm.music.kuwo` | 音乐 | 酷我搜索 / 经车机接口按音质取链（FLAC / 320K / 192K OGG / 128K）；歌词内置；可选 Cookie | 酷我音乐 |
 | `music-navidrome.js` | `mm.music.navidrome` | 音乐 | 自建 Navidrome / Subsonic 服务器：搜索、播放服务器原始文件不转码、歌词来自服务器；需填服务器地址 + 用户名 + 密码 | Navidrome（自建） |
-| `music-netease-ex.js` | `mm.music.netease-ex` | 音乐 | 网易云 EX 版：与 `music-netease.js` 相同，另加 GD 音乐台公开镜像前置步骤，无损 / Hi-Res 时先匿名取 FLAC，失败自动回落到官方播放接口；spec v3 线路可在「GD 镜像」与「网易官方」间切换 | 网易云音乐 + music-api.gdstudio.xyz 镜像 |
-| `music-netease.js` | `mm.music.netease` | 音乐 | 网易云音乐搜索 / 推荐 / 专辑 / 歌单 / 播放 / 歌词；可选 Cookie 解锁每日推荐与 VIP 音质 | 网易云音乐 |
-| `music-qqmusic.js` | `mm.music.qqmusic` | 音乐 | QQ 音乐搜索 / 播放 / 歌词，五档音质；可选 Cookie 解锁 VIP 与更高音质 | QQ 音乐 |
 | `music-radio-browser.js` | `mm.music.radio-browser` | 音乐 | Radio Browser 国际电台目录：推荐（按点击量热门台）+ 标签 / 国家分类浏览、按台名搜索；镜像自动故障转移，spec v3 线路可手动指定 de1/fi1/at1/nl1 镜像 | Radio Browser API |
 | `music-radio-cn.js` | `mm.music.radio-cn` | 音乐 | 国内直播电台：蜻蜓 FM、喜马拉雅、云听 + Radio Browser 中国电台与央广静态流；按来源 / 省份 / 类别浏览；spec v3 线路同一电台在可用渠道间切换（蜻蜓主 / 备 CDN、喜马拉雅音质档位、云听直播 / 央广静态、Radio Browser 缓存 / 刷新地址） | 蜻蜓 FM、喜马拉雅、radio.cn |
-| `music-wikimedia.js` | `mm.music.wikimedia` | 音乐 | 维基共享资源公有版权 / CC 音频，常有 FLAC/OGG 原文件；MediaWiki API；匿名可用 | Wikimedia Commons |
 | `video-bilibili.js` | `mm.video.bilibili` | 视频 | 哔哩哔哩视频：热门 / 分区排行 / 搜索，解析 BV、UP 合集、收藏夹链接；DASH 画面流 + 音频流（外挂音轨），可选清晰度；可选登录 Cookie 解锁收藏夹与高清 | 哔哩哔哩 |
 | `video-invidious.js` | `mm.video.invidious` | 视频 | YouTube 视频：经 Invidious 公共实例热门 / 流行 / 关键词搜索，解析视频与播放列表链接；DASH 画面流 + 音频流（外挂音轨）多档清晰度，混合流兜底，Piped 接口救底；实例故障切换 + 健康记忆，设置可配自定义实例（优先尝试），大响应缓存 45 分钟 | Invidious / Piped |
 | `video-live.js` | `mm.video.live` | 视频 | IPTV 直播：内置四份 GitHub 持续更新的频道表（综合精选 / 央视卫视 / 精选目录 / 联通高清），按来源与分组浏览、频道名搜索；同名频道跨列表合并为同一频道的线路（播放器「线路」按钮切换）；粘贴 M3U 地址当频道表、m3u8 / ts 流地址直接播放、频道名直接定位；设置可配自定义 M3U 地址；频道表缓存 24 小时 + 旧缓存兜底 + jsdelivr 镜像 | fanmingming/live（GitHub） |
 | `video-cms.js` | `mm.video.cms` | 视频 | MacCMS V10 影视站：内置 7 个站（量子 / 非凡 / 电影天堂 / 光速 / 素博 / 暴风 / 极速），每个站是独立资源，在线页的站点下拉切换站点，分类浏览 + 关键词搜索（当前站）；条目 id 带站点；「线路」菜单列出本站播放源和其他站（按片名搜索匹配）；粘贴流地址、详情页链接或影片 ID 直接打开；设置可加额外站点 |
+
+被聚合替代的单平台插件（netease / netease-ex / kuwo / kugou / qqmusic）和几个很少用的源（5sing、audius、ccmixter、fma、internetarchive、jamendo、wikimedia）已移到 `plugins/archive/`：不再出现在官方插件列表里，但用 URL 安装仍可使用。
 
 ## 免责声明
 
@@ -68,24 +59,13 @@ https://raw.githubusercontent.com/BBDXF/mmplayer-plugins/mmplayer-ex/plugins/lyr
 音乐与视频：
 
 ```
-https://raw.githubusercontent.com/BBDXF/mmplayer-plugins/mmplayer-ex/plugins/music-5sing.js
-https://raw.githubusercontent.com/BBDXF/mmplayer-plugins/mmplayer-ex/plugins/music-audius.js
 https://raw.githubusercontent.com/BBDXF/mmplayer-plugins/mmplayer-ex/plugins/music-bilibili.js
-https://raw.githubusercontent.com/BBDXF/mmplayer-plugins/mmplayer-ex/plugins/music-ccmixter.js
-https://raw.githubusercontent.com/BBDXF/mmplayer-plugins/mmplayer-ex/plugins/music-fma.js
 https://raw.githubusercontent.com/BBDXF/mmplayer-plugins/mmplayer-ex/plugins/music-fnos.js
-https://raw.githubusercontent.com/BBDXF/mmplayer-plugins/mmplayer-ex/plugins/music-internetarchive.js
+https://raw.githubusercontent.com/BBDXF/mmplayer-plugins/mmplayer-ex/plugins/music-hub.js
 https://raw.githubusercontent.com/BBDXF/mmplayer-plugins/mmplayer-ex/plugins/music-invidious.js
-https://raw.githubusercontent.com/BBDXF/mmplayer-plugins/mmplayer-ex/plugins/music-jamendo.js
-https://raw.githubusercontent.com/BBDXF/mmplayer-plugins/mmplayer-ex/plugins/music-kugou.js
-https://raw.githubusercontent.com/BBDXF/mmplayer-plugins/mmplayer-ex/plugins/music-kuwo.js
 https://raw.githubusercontent.com/BBDXF/mmplayer-plugins/mmplayer-ex/plugins/music-navidrome.js
-https://raw.githubusercontent.com/BBDXF/mmplayer-plugins/mmplayer-ex/plugins/music-netease-ex.js
-https://raw.githubusercontent.com/BBDXF/mmplayer-plugins/mmplayer-ex/plugins/music-netease.js
-https://raw.githubusercontent.com/BBDXF/mmplayer-plugins/mmplayer-ex/plugins/music-qqmusic.js
 https://raw.githubusercontent.com/BBDXF/mmplayer-plugins/mmplayer-ex/plugins/music-radio-browser.js
 https://raw.githubusercontent.com/BBDXF/mmplayer-plugins/mmplayer-ex/plugins/music-radio-cn.js
-https://raw.githubusercontent.com/BBDXF/mmplayer-plugins/mmplayer-ex/plugins/music-wikimedia.js
 https://raw.githubusercontent.com/BBDXF/mmplayer-plugins/mmplayer-ex/plugins/video-bilibili.js
 https://raw.githubusercontent.com/BBDXF/mmplayer-plugins/mmplayer-ex/plugins/video-invidious.js
 https://raw.githubusercontent.com/BBDXF/mmplayer-plugins/mmplayer-ex/plugins/video-live.js
