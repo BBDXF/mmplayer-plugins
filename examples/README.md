@@ -5,7 +5,7 @@
 | 文件 | 类型 | 看什么 |
 |---|---|---|
 | [`demo-music.js`](demo-music.js) | 音频 `music` | 清单字段；条目 `item` / 合集 `album` / 结果 `{items, albums, hasMore}`；推荐、搜索、专辑详情、音质、`getMediaSource` 各字段 |
-| [`demo-video.js`](demo-video.js) | 视频 `video` | 与音乐插件唯一的差别：`type` 与 `getMediaSource`——单条混合流只给 `url`，画面 / 音频分离给 `url` + `audioUrl` |
+| [`demo-video.js`](demo-video.js) | 视频 `video` | 与音乐插件唯一的差别：`type` 与 `getMediaSource`——单条混合流只给 `url`，画面 / 音频分离给 `url` + `audioUrl`；`getLines` + `lineId` 线路切换（2 条假线路）与 `mirrors` 镜像约定 |
 | [`demo-lyrics.js`](demo-lyrics.js) | 歌词 `lyrics` | `searchLyrics` 候选结构与 `getLyricById` 返回的 LRC；宿主的自动 / 手动匹配流程 |
 
 规范全文：[`../PLUGIN-SPEC.md`](../PLUGIN-SPEC.md)。

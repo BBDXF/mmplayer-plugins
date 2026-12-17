@@ -1,10 +1,14 @@
 > 本文是 **MMPlayerEx**（音乐 + 视频播放器）的插件规范。三类插件的可运行示例见 [`examples/`](examples/)。
 > MMPlayer（纯音乐版）使用其中 music / lyrics 的子集（不含 `video`、`kind`、`audioUrl`）。
 
-# 插件规范（音频 / 视频）v2
+# 插件规范（音频 / 视频）v3
 
 MMPlayerEx 沿用 andyplayer 的单文件插件格式，并在其上加入 **视频类** 插件与 **外挂音轨**（`audioUrl`）字段。
 **已有的 music / lyrics 插件无需任何修改**；v2 的所有新增字段都是可选的，宿主忽略不认识的字段。
+
+> **v3 = v2 + 线路（lines）+ mirrors 约定**（§7）：新增可选函数 `getLines(item)` 与 `getMediaSource` 的第 3 参数 `lineId`，
+> 以及 key 为 `mirrors` 的 `userVariables` 约定。纯增量、**无新清单字段**：宿主按函数存在性检测能力，
+> 旧 v2 插件在新宿主照常工作，新插件在旧宿主上退化可用（线路按钮消失，默认线路照常播放）。
 
 ## 1. 文件与沙箱
 
@@ -23,7 +27,7 @@ MMPlayerEx 沿用 andyplayer 的单文件插件格式，并在其上加入 **视
 | `author` / `description` | 否 | 描述 ≤ 1000 字符：来源是什么、怎么配置、已知怪癖 |
 | `userVariables` | 否 | 设置表单：`[{key, name, hint?, secret?, multiline?}]`，用 `env.get(key)` 读取 |
 | `searchTypes` | 否 | 搜索类型，默认 `['song']`；有 `getAlbumInfo` 时宿主补 `album` |
-| `login` | 否 | `{type:'webview', url, cookieDomains:[...]}`：由宿主拉起网页登录并把 Cookie 写进 `userVariables.cookie`（宿主支持度见 §7） |
+| `login` | 否 | `{type:'webview', url, cookieDomains:[...]}`：由宿主拉起网页登录并把 Cookie 写进 `userVariables.cookie`（宿主支持度见 §8） |
 
 文件命名：`music-<name>.js`、`video-<name>.js`、`lyrics-<name>.js`；`id` 与文件名一致。`capabilities` 由宿主按 `plugin` 上实际存在的函数自动生成，插件不要手写。
 
@@ -37,7 +41,8 @@ MMPlayerEx 沿用 andyplayer 的单文件插件格式，并在其上加入 **视
 | `resolveUrl(text)` | 识别粘贴的链接 / ID：`{kind:'song', song}` 或 `{kind:'album', album}` |
 | `getAlbumInfo(album, page)` | 合集 / 歌单 / 收藏夹详情：`{album, items, albums?, hasMore}` |
 | `getQualities(item)` | 可选清晰度 / 音质：`[{id, label}]`，按从高到低 |
-| `getMediaSource(item, qualityId)` | **取播放地址**，见 §5；播放前才调用，地址不入库 |
+| `getLines(item)` | 可选：**线路**列表 `[{id, label}]`，首选在前；宿主据此显示“线路”按钮，见 §7 |
+| `getMediaSource(item, qualityId, lineId?)` | **取播放地址**，见 §5 与 §7；播放前才调用，地址不入库 |
 | `getUserInfo()` | 账号信息 `{name, avatar?, vip?}` 或 `null` |
 | `onConfigChanged(key)` | 用户保存配置后的回调（清缓存等） |
 
@@ -66,13 +71,14 @@ MMPlayerEx 沿用 andyplayer 的单文件插件格式，并在其上加入 **视
 ## 5. `getMediaSource` 返回值（音频与视频统一）
 
 ```js
-getMediaSource: function (item, qualityId) {
+getMediaSource: function (item, qualityId, lineId) {
   return {
     url: 'https://...',            // 必填：主流，仅接受 http(s)
     kind: 'video',                 // 可选：'audio' | 'video'；缺省 = 按插件 type（music→audio，video→video）
     audioUrl: 'https://...',       // 可选：分离的音频流（DASH）；宿主作为外挂音轨与 url 同步播放
     headers: {'User-Agent': '...', Referer: '...'},  // 可选：对 url 与 audioUrl 都生效
     backupUrls: [],                // 可选：主流失败时依序尝试
+    line: {id: '0', label: '量子线路'},  // 可选：实际使用的线路（仅展示，见 §7）
     quality: {id: '80', label: '1080P'},  // 可选：实际返回的档位（音频 / 视频插件通用）
     mime: 'video/mp4'              // 可选：主流的 MIME（音频插件如 'audio/mp4'）
   };
@@ -97,39 +103,65 @@ getMediaSource: function (item, qualityId) {
 - 视频条目在列表中的“类型”列标记为 视频；封面缺省时显示 video 图标（音乐为 music 图标）。
 - 播放视频条目时，宿主把 `url` 交给 mpv，`audioUrl` 作为外挂音轨，`headers`、`backupUrls` 与音乐插件处理方式相同；播放界面与本地视频一致（全屏、拖动、音量）。
 
-## 7. 宿主支持度（MMPlayerEx）
+## 7. 线路（lines）与 mirrors（v3 新增）
+
+**`getLines(item)`**（可选函数）：返回 `[{id, label}]`，首选线路在前。一条“线路”是取得**同一条目**的另一种方式：
+同一影片的不同播放源（CMS 线路）、同一频道出现在不同频道表 / 列表（直播）、镜像 / CDN 路由。
+宿主仅在插件实现该函数且返回 **≥ 2** 条时显示“线路”按钮；用户选线后，宿主带该线路 `id` 重新调用 `getMediaSource`。
+
+**`getMediaSource(item, qualityId, lineId)`**：第 3 参数 `lineId`（string | undefined）。
+`undefined` / 未知值 → 默认线路（第一条）。返回值可带信息性 `line: {id, label}`（实际使用的线路，仅展示）。
+旧宿主从不传 `lineId`，**默认路径必须独立可用**——播放不得依赖线路信息。
+
+**宿主失败顺序**：当前线路的 `backupUrls` → `getLines` 的下一条线路（宿主带该 `lineId` 再次调用 `getMediaSource`）
+→（未来：其他插件，不在本次变更内）。已把其他线路地址塞进 `backupUrls` 的插件可以保留（帮助旧宿主）。
+
+**`mirrors` 约定**：key 为 `mirrors` 的 `userVariables` 项（纯多行文本，每行一个 base URL / 实例地址，按顺序尝试；
+在内置地址之前还是之后由插件自行说明）。纯文本，所以旧宿主把它当普通设置字段显示。
+宿主不提供镜像 API；轮换由插件自己实现（未来的 `host.*` 辅助函数按存在性检测）。
+
+**插件作者兼容性**：
+
+- 新增参数 / 函数全部可选；不得要求线路信息才能播放。
+- 新宿主 API 按函数存在性检测（宿主检查 `plugin` 上函数是否存在；**没有新的清单字段**）。
+- `type:'video'` 在只认识 music / lyrics 的宿主（MMPlayer 纯音乐版）中被忽略。
+- 旧 v2 插件在新宿主上无需修改照常工作；新插件在旧宿主上退化可用。
+
+## 8. 宿主支持度（MMPlayerEx）
 
 | 能力 | 状态 |
 |---|---|
 | `type:'video'` 插件加载、管理、在“在线”页的视频分类中推荐 / 搜索 / 合集 | 已支持 |
+| `getLines` 线路按钮、`getMediaSource` 的 `lineId` | 已支持（按函数存在性检测，无新清单字段；不实现 `getLines` 的插件不显示线路按钮） |
 | `getMediaSource` 的 `kind:'video'` / `audioUrl` 播放 | 规划中（本规范先行，插件可按此编写） |
 | `login` 网页登录取 Cookie | 暂不支持，请手动把 Cookie 粘贴到插件设置 |
 
-## 8. 实现要点
+## 9. 实现要点
 
 - [ ] `id` / `type` / 文件名一致；`version` 每次改动递增
 - [ ] 所有函数同步、无 Promise；返回值可 JSON 序列化
 - [ ] `duration` 用毫秒；`artwork` 用绝对 `https` URL
 - [ ] `getMediaSource` 带齐 `headers`（Referer / User-Agent 等），并按 §5 处理 `qualityId`
+- [ ] 实现了 `getLines` 时：`lineId` 缺省 / 未知回退默认线路；`backupUrls` 填当前线路的备用地址（帮助旧宿主）
 - [ ] 无必填配置时匿名也能搜索 / 推荐；需要登录的功能给出明确提示
 - [ ] 错误信息可读，限流 / 风控时不要无限重试
 - [ ] 文件头加免责声明：使用第三方非官方接口，可能随时失效
 
-## 9. 本次同步（规范 v2 对现有插件的影响）
+## 10. 本次同步（规范 v2 对现有插件的影响）
 
 - **18 个 music 插件**：`getMediaSource` 统一补齐 `kind`（`'audio'`）、`quality`、`mime`——插件原本已返回的字段一律保留，缺的由文件末尾一小段包装代码补上（`mime` 缺省时按 URL 扩展名推断）；版本号各 +0.1.0。音频插件不使用 `audioUrl`。
 - **4 个 lyrics 插件**：接口（`searchLyrics` / `getLyricById`）与 v2 一致，无需改动。
 - **`video-bilibili.js`**：按 v2 新写，返回 `kind:'video'`、`url` + `audioUrl`、`quality`、`mime`。
 - 对宿主：新增字段全部可选；缺省 `kind` 时按插件 `type` 推断，旧版宿主会忽略不认识的字段，不会因此出错。
 
-## 10. 三类插件 demo（`examples/`）
+## 11. 三类插件 demo（`examples/`）
 
 三个文件都能直接运行，每一行都有注释，重点看结构和返回值：
 
 | 文件 | `type` | 实现的函数 | 讲什么 |
 |---|---|---|---|
 | [`demo-music.js`](examples/demo-music.js) | `music` | 推荐、搜索、专辑详情、音质、取流 | 清单字段；条目 `item` / 合集 `album` / 结果 `{items, albums, hasMore}`；`getMediaSource` 各字段 |
-| [`demo-video.js`](examples/demo-video.js) | `video` | 推荐、搜索、清晰度、取流 | 与音乐插件的唯一差别：`type` 与 `getMediaSource`——单条混合流只给 `url`，画面 / 音频分离给 `url` + `audioUrl` |
+| [`demo-video.js`](examples/demo-video.js) | `video` | 推荐、搜索、清晰度、线路、取流 | 与音乐插件的唯一差别：`type` 与 `getMediaSource`——单条混合流只给 `url`，画面 / 音频分离给 `url` + `audioUrl`；`getLines` + `lineId` 线路切换（2 条假线路）与 `mirrors` 镜像约定 |
 | [`demo-lyrics.js`](examples/demo-lyrics.js) | `lyrics` | `searchLyrics`、`getLyricById` | 候选结构 `[{id,title,artist,...}]` 与 LRC 文本；宿主的自动 / 手动匹配流程 |
 
 **整体结构（三类通用）**：`var plugin = { 清单字段, 函数… }`，函数全部同步，`throw new Error('原因')` 报错。
@@ -142,6 +174,7 @@ getMediaSource: function (item, qualityId) {
 | `recommend(page, categoryId)` / `search(keyword, page, type)` | `{items:[item], albums?:[album], hasMore}` |
 | `getAlbumInfo(album, page)` | `{album, items, albums?, hasMore}` |
 | `getQualities(item)` | `[{id, label}]`，高→低 |
-| `getMediaSource(item, qualityId)` | `{url, kind?, audioUrl?, headers?, backupUrls?, quality?, mime?}` |
+| `getLines(item)` | `[{id, label}]`，首选在前（≥ 2 条时宿主显示“线路”按钮，见 §7） |
+| `getMediaSource(item, qualityId, lineId?)` | `{url, kind?, audioUrl?, headers?, backupUrls?, line?, quality?, mime?}` |
 | `searchLyrics({keyword,title,artist,durationMs})` | `[{id, title, artist, album?, durationMs?}]` |
 | `getLyricById(id)` / `getLyric(item)` | LRC 文本（`getLyric` 可返回 `null`） |

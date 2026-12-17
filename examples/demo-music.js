@@ -87,6 +87,8 @@ var plugin = {
   // ---- 八、取播放地址（必须实现）----
   // 播放前才调用，每次播放都重新调用，地址不会被保存。
   // qualityId：用户选的音质 id；null = 取最高；不存在 = 取不高于它的最近一档。
+  // 可选第 3 参数 lineId（线路 id，规范 v3 §7）：宿主在用户经「线路」按钮选线后传入；
+  // 本 demo 未实现 getLines，宿主永远不会传它（见 demo-video.js 的线路示例）。
   getMediaSource: function (item, qualityId) {
     var q = qualityId || env.get('quality') || 'hq';
     return {
