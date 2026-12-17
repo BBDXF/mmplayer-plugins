@@ -3,8 +3,12 @@
 // (detail without ids == full-field list on every maccms10 generation). play urls come as
 // "线路名$$$第1集$url#第2集$url" and are split here; direct m3u8 links, mpv plays them natively.
 // userVariables.url: site root or the full provide/vod endpoint; empty = built-in resource sites.
-// Simple version: first line is the default play source, extra lines become sub-albums (线路);
-// no cookie / 播放记录, no quality tiers, no site auth (charge/pwd).
+// userVariables.mirrors: extra provide/vod endpoints, one per line, tried before the built-ins.
+// Spec v3 lines: getLines lists the play sources carrying the current episode; the player's
+// 线路 button switches them via the lineId parameter of getMediaSource. The album (and the
+// albumRef of an item) lists the preferred line's episodes only; other lines stay reachable
+// as lines and as backupUrls (helps old hosts).
+// Simple version: no cookie / 播放记录, no quality tiers, no site auth (charge/pwd).
 var CM_BUDGET = 14000; // total per-call budget; the host aborts a call at 15 s wall clock
 var CM_TIMEOUT = 9000; // per-request cap (resource sites answer in ~1 s)
 var CM_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
@@ -29,11 +33,21 @@ function cmNorm(u) {
   if (/api\.php|provide\/vod/i.test(u)) return u;
   return u + '/api.php/provide/vod';
 }
-// Active endpoint list: custom url wins; otherwise the saved built-in first, the rest as fallback.
+// userVariables.mirrors: extra endpoints (one per line), tried before the built-in sites.
+function cmMirrors() {
+  var parts = String(env.get('mirrors') || '').split(/\r?\n/), out = [], i, u;
+  for (i = 0; i < parts.length; i++) {
+    u = cmNorm(parts[i]);
+    if (u && out.indexOf(u) < 0) out.push(u);
+  }
+  return out;
+}
+// Active endpoint list: custom url wins; otherwise mirrors first, then the saved built-in,
+// then the rest as fallback.
 function cmBases() {
   var custom = cmNorm(env.get('url') || '');
   if (custom) return [custom];
-  var saved = Number(storage.get('cm.site')), out = [], i;
+  var saved = Number(storage.get('cm.site')), out = cmMirrors(), i;
   if (saved >= 0 && saved < CM_SITES.length) out.push(CM_SITES[saved].url);
   for (i = 0; i < CM_SITES.length; i++) if (out.indexOf(CM_SITES[i].url) < 0) out.push(CM_SITES[i].url);
   return out;
@@ -106,13 +120,15 @@ function cmPrefSrc(eps) {
   for (i = 0; i < eps.length; i++) if (/\.m3u8([?#]|$)/i.test(eps[i].eps[0].url)) return i;
   return 0;
 }
-// vod -> host item (+ albumRef when more than one episode). s/e locate the first playable stream.
+// vod -> host item (+ albumRef when the preferred line has more than one episode). s/e locate
+// the first playable stream. The album lists the preferred line's episodes only; the other
+// lines surface as getLines entries and as backupUrls (spec v3).
 function cmVodItem(v, base) {
-  var eps = cmEps(v), n = cmEpCount(eps), s = cmPrefSrc(eps);
+  var eps = cmEps(v), s = cmPrefSrc(eps);
   var item = {id: 'cmv:' + v.vod_id, title: cmTrim(v.vod_name) || ('影片 ' + v.vod_id),
     artist: cmTrim(v.vod_remarks) || cmTrim(v.type_name) || '', artwork: cmPic(v.vod_pic, base), duration: 0,
-    extra: {kind: 'cms', vid: String(v.vod_id), s: s, e: 0, url: n ? eps[s].eps[0].url : ''}};
-  if (n > 1) item.albumRef = {id: 'cma:' + v.vod_id, title: item.title, artist: item.artist, artwork: item.artwork, count: n,
+    extra: {kind: 'cms', vid: String(v.vod_id), s: s, e: 0, url: eps.length ? eps[s].eps[0].url : ''}};
+  if (eps.length && eps[s].eps.length > 1) item.albumRef = {id: 'cma:' + v.vod_id, title: item.title, artist: item.artist, artwork: item.artwork, count: eps[s].eps.length,
     description: cmTrim(v.vod_blurb) || '', extra: {kind: 'cms', vid: String(v.vod_id)}};
   return item;
 }
@@ -149,10 +165,13 @@ function cmMime(u) {
 }
 // ---- plugin ------------------------------------------------------------------------------------------
 var plugin = {
-  id: 'mm.video.cms', name: 'MacCMS 影视', version: '1.0.0', author: 'MMPlayerEx',
-  description: 'MacCMS V10（苹果CMS）影视站：内置量子 / 最大 / 暴风资源站，分类浏览 + 关键词搜索；影片条目点开即播（自动选 m3u8 线路），多集影片可从条目菜单「打开专辑」选集，额外线路在专辑内切换；粘贴 m3u8 / mp4 / flv 流地址直接播放，粘贴影片详情页链接或影片 ID 直接打开。userVariables.url 可指向任意 MacCMS 站点（根地址或完整 provide/vod 接口地址，需在后台开启视频 API）。怪癖：资源站的播放地址是采集来的 m3u8 直链，部分 CDN 仅限国内网络（最大资源的线路海外也可达，但其接口不支持关键词搜索）；无播放记录 / 续播；无清晰度选择（跟随流本身）；分类与详情有缓存（6 小时 / 30 分钟）。',
+  id: 'mm.video.cms', name: 'MacCMS 影视', version: '1.1.0', author: 'MMPlayerEx',
+  description: 'MacCMS V10（苹果CMS）影视站：内置量子 / 最大 / 暴风资源站，分类浏览 + 关键词搜索；影片条目点开即播（自动选 m3u8 线路），多集影片可从条目菜单「打开专辑」选集（专辑只列首选线路的分集），同一影片的其他播放源通过播放器「线路」按钮切换，跨线路地址同时作为备份；粘贴 m3u8 / mp4 / flv 流地址直接播放，粘贴影片详情页链接或影片 ID 直接打开。userVariables.url 可指向任意 MacCMS 站点（根地址或完整 provide/vod 接口地址，需在后台开启视频 API）；userVariables.mirrors 每行一个额外接口地址，按顺序在内置资源站之前尝试。怪癖：资源站的播放地址是采集来的 m3u8 直链，部分 CDN 仅限国内网络（最大资源的线路海外也可达，但其接口不支持关键词搜索）；无播放记录 / 续播；无清晰度选择（跟随流本身）；分类与详情有缓存（6 小时 / 30 分钟）。',
   type: 'video',
-  userVariables: [{key: 'url', name: '站点地址', hint: 'MacCMS 站点根地址（如 http://192.168.1.8:8090）或完整接口地址（…/api.php/provide/vod/）；留空使用内置资源站'}],
+  userVariables: [
+    {key: 'url', name: '站点地址', hint: 'MacCMS 站点根地址（如 http://192.168.1.8:8090）或完整接口地址（…/api.php/provide/vod/）；留空使用内置资源站'},
+    {key: 'mirrors', name: '镜像接口', hint: '每行一个额外的 MacCMS 接口地址（站点根或 provide/vod），按顺序在内置资源站之前尝试；留空只用内置', multiline: true}
+  ],
   getRecommendCategories: function () {
     var start = Date.now(), cls = cmClasses(start), cats = [], i, j, c, kids;
     var tops = [];
@@ -208,6 +227,7 @@ var plugin = {
         eps = cmEps(vod);
         n = cmEpCount(eps);
         if (!n) throw new Error('影片没有播放地址：' + cmTrim(vod.vod_name));
+        n = eps[cmPrefSrc(eps)].eps.length; // album = episodes of the preferred line (spec v3)
         if (n === 1) return {kind: 'song', song: cmVodItem(vod, base)};
         return {kind: 'album', album: {id: 'cma:' + vid, title: cmTrim(vod.vod_name) || ('影片 ' + vid), artist: cmTrim(vod.vod_remarks) || '', artwork: cmPic(vod.vod_pic, base), count: n, description: cmTrim(vod.vod_blurb) || '', extra: {kind: 'cms', vid: vid}}};
       }
@@ -219,6 +239,7 @@ var plugin = {
       eps = cmEps(vod);
       n = cmEpCount(eps);
       if (!n) throw new Error('影片没有播放地址：' + cmTrim(vod.vod_name));
+      n = eps[cmPrefSrc(eps)].eps.length; // album = episodes of the preferred line (spec v3)
       if (n === 1) return {kind: 'song', song: cmVodItem(vod, cmBases()[0])};
       return {kind: 'album', album: {id: 'cma:' + value, title: cmTrim(vod.vod_name) || ('影片 ' + value), artist: cmTrim(vod.vod_remarks) || '', artwork: cmPic(vod.vod_pic, cmBases()[0]), count: n, description: cmTrim(vod.vod_blurb) || '', extra: {kind: 'cms', vid: value}}};
     }
@@ -232,35 +253,45 @@ var plugin = {
     var vod = cmDetail(vid, start), eps = cmEps(vod), base = cmBases()[0];
     var pic = cmPic(vod.vod_pic, base), title = cmTrim(vod.vod_name) || ('影片 ' + vid);
     if (!eps.length) throw new Error('影片没有播放地址');
+    // The album lists the preferred line's episodes only; other lines are getLines entries
+    // (spec v3). parts[2] still resolves an explicit line for ids saved by older versions.
     if (s < 0 || s >= eps.length) s = cmPrefSrc(eps);
     var src = eps[s], items = [], j, lo = (p - 1) * 40, hi = Math.min(src.eps.length, p * 40);
     for (j = lo; j < hi; j++) items.push(cmEpItem(vid, base, pic, s, j, src.eps[j], src.name));
-    var albums = [];
-    if (parts[2] == null) {
-      for (j = 0; j < eps.length; j++) {
-        if (j === s) continue;
-        albums.push({id: 'cma:' + vid + ':' + j, title: title + ' · ' + eps[j].name, artist: cmTrim(vod.vod_remarks) || '', artwork: pic, count: eps[j].eps.length, extra: {kind: 'cms', vid: vid, s: j}});
-      }
-    }
     var meta = {id: id, title: parts[2] == null ? title : (title + ' · ' + src.name), artist: cmTrim(vod.vod_remarks) || '', artwork: pic, count: src.eps.length, description: cmTrim(vod.vod_blurb) || '', extra: {kind: 'cms', vid: vid, s: s}};
-    return {album: meta, items: items, albums: albums, hasMore: p * 40 < src.eps.length};
+    return {album: meta, items: items, hasMore: p * 40 < src.eps.length};
   },
-  getMediaSource: function (item) {
-    var ex = (item && item.extra) || {}, url = cmTrim(ex.url), eps = null, i, src;
+  // Spec v3 lines: the play sources carrying the current episode (extra.e), preferred first.
+  // id = source index in cmEps(vod); the host re-calls getMediaSource with it as lineId.
+  getLines: function (item) {
+    var ex = (item && item.extra) || {}, e = Number(ex.e) || 0;
+    if (!ex.vid) return [];
+    var eps = cmEps(cmDetail(String(ex.vid), Date.now())), out = [], i, pref = cmPrefSrc(eps);
+    for (i = 0; i < eps.length; i++) if (eps[i].eps.length > e && i === pref) out.push({id: String(i), label: eps[i].name});
+    for (i = 0; i < eps.length; i++) if (eps[i].eps.length > e && i !== pref) out.push({id: String(i), label: eps[i].name});
+    return out;
+  },
+  getMediaSource: function (item, qualityId, lineId) {
+    var ex = (item && item.extra) || {}, url = cmTrim(ex.url), eps = null, i, s = ex.s || 0, e = ex.e || 0, src = null;
     if (ex.vid) { // vod / episode item: detail is cached, so backups from other lines are free
       eps = cmEps(cmDetail(ex.vid, Date.now()));
       if (!eps.length) throw new Error('影片没有播放地址');
-      if ((ex.s || 0) >= eps.length) ex.s = 0;
-      src = eps[ex.s || 0];
-      if ((ex.e || 0) >= src.eps.length) ex.e = 0;
-      if (!url) url = src.eps[ex.e || 0].url;
+      if (lineId != null && lineId !== '') { // host line switch: that source, same episode
+        var li = Number(lineId);
+        if (li >= 0 && li < eps.length) {s = li; ex.s = li;}
+      }
+      if (s >= eps.length) {s = 0; ex.s = 0;}
+      src = eps[s];
+      if (e >= src.eps.length) {e = 0; ex.e = 0;}
+      if (lineId != null && lineId !== '' || !url) url = src.eps[e].url;
     }
     if (!url) throw new Error('播放地址无效');
     var res = {url: url, kind: 'video', headers: {'User-Agent': CM_UA, Accept: '*/*'}, backupUrls: []};
-    if (eps && eps.length > 1) {
+    if (src) res.line = {id: String(s), label: src.name};
+    if (eps && eps.length > 1) { // other lines at the same episode: help old hosts without lines
       for (i = 0; i < eps.length; i++) {
-        if (i === (ex.s || 0)) continue;
-        if (eps[i].eps.length > (ex.e || 0)) res.backupUrls.push(eps[i].eps[ex.e || 0].url);
+        if (i === s) continue;
+        if (eps[i].eps.length > e) res.backupUrls.push(eps[i].eps[e].url);
       }
     }
     res.mime = cmMime(url);

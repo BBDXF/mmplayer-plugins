@@ -4,6 +4,9 @@
 // raw.githubusercontent has a jsdelivr mirror fallback (GitHub raw is unreliable in mainland China).
 // Channel playback is whatever the stream serves (m3u8 / ts); reachability depends on the viewer's
 // network — 移动 / 联通 / IPv6 sources win on different networks.
+// Spec v3 lines: the same channel appearing in several lists is one channel with several 线路 —
+// getLines matches by normalized name (tvgName too), one line per distinct stream URL; list
+// browsing is unchanged, duplicates still show under each source.
 var LV_BUDGET = 14000; // total per-call budget; the host aborts a call at 15 s wall clock
 var LV_TIMEOUT = 9000; // per-request cap (lists are 25-50 KB, they arrive in ~1 s when reachable)
 var LV_CACHE_TTL = 86400000; // 24 h
@@ -107,9 +110,32 @@ function lvItem(srcId, idx, ch) {
   return {id: srcId + ':' + idx, title: ch.name, artist: ch.group || '其他', artwork: ch.logo || '', duration: 0,
     extra: {kind: 'live', url: ch.url, tvgName: ch.tvgName || '', group: ch.group || '其他'}};
 }
+function lvNorm(s) {return String(s == null ? '' : s).trim().toLowerCase();}
+// Spec v3 lines: channels with the same normalized name (tvgName too) across all sources are
+// lines of one channel; one line per distinct stream URL, the item's own channel stays first.
+function lvLines(item, all) {
+  var name = lvNorm(item && item.title), tvg = lvNorm(item && item.extra && item.extra.tvgName);
+  var out = [], seen = {}, perSrc = {}, i, j, sid, ch;
+  for (i = 0; i < all.length; i++) {
+    sid = all[i].src.id;
+    if (!all[i].channels) continue;
+    for (j = 0; j < all[i].channels.length; j++) {
+      ch = all[i].channels[j];
+      if (lvNorm(ch.name) !== name && !(tvg && lvNorm(ch.tvgName) === tvg)) continue;
+      if (seen[ch.url]) continue;
+      seen[ch.url] = 1;
+      perSrc[sid] = (perSrc[sid] || 0) + 1;
+      out.push({id: sid + ':' + j, label: all[i].src.name + (perSrc[sid] > 1 ? ' #' + perSrc[sid] : '')});
+    }
+  }
+  for (i = 0; i < out.length; i++) {
+    if (out[i].id === String((item && item.id) || '')) {out.unshift(out.splice(i, 1)[0]); break;}
+  }
+  return out;
+}
 var plugin = {
-  id: 'mm.video.live', name: 'IPTV 直播', version: '1.0.0', author: 'MMPlayerEx',
-  description: '直播电视（IPTV）：内置 fanmingming 三份频道表（移动 ITV / 联通高清 / IPv6），按来源与分组浏览、频道名搜索；粘贴 M3U 地址可当频道表浏览，粘贴 m3u8 / ts 流地址直接播放，粘贴频道名直接定位；userVariables.url 可配置任意自定义 M3U 地址（设置后只用它）。频道表缓存 24 小时，拉取失败自动用旧缓存，raw.githubusercontent 不通时走 jsdelivr 镜像。怪癖：频道能否播放取决于网络——移动 / 联通 / IPv6 源在不同网络下互有胜负（部分频道需国内网络或 IPv6）；无 EPG / 回看；清晰度跟随流本身；同一频道会在多个来源下重复出现。',
+  id: 'mm.video.live', name: 'IPTV 直播', version: '1.1.0', author: 'MMPlayerEx',
+  description: '直播电视（IPTV）：内置 fanmingming 三份频道表（移动 ITV / 联通高清 / IPv6），按来源与分组浏览、频道名搜索；同名频道在多个来源 / 列表下重复出现时，它们是同一频道的不同线路——用播放器「线路」按钮切换（按流地址去重，当前频道排首位）；粘贴 M3U 地址可当频道表浏览，粘贴 m3u8 / ts 流地址直接播放，粘贴频道名直接定位；userVariables.url 可配置任意自定义 M3U 地址（设置后只用它）。频道表缓存 24 小时，拉取失败自动用旧缓存，raw.githubusercontent 不通时走 jsdelivr 镜像。怪癖：频道能否播放取决于网络——移动 / 联通 / IPv6 源在不同网络下互有胜负（部分频道需国内网络或 IPv6）；无 EPG / 回看；清晰度跟随流本身。',
   type: 'video',
   userVariables: [{key: 'url', name: '自定义 M3U 地址', hint: '留空使用内置源；填任意 M3U 直播列表地址（如 iptv-org 的国家列表），设置后只使用该源'}],
   getRecommendCategories: function () {
@@ -199,11 +225,34 @@ var plugin = {
       count: channels.length, extra: {kind: 'live-list', url: url}};
     return {album: meta, items: items, hasMore: p * 30 < channels.length};
   },
-  getMediaSource: function (item) {
-    var url = String((item && item.extra && item.extra.url) || '');
+  // Spec v3 lines: the same channel in other sources / lists (one line per distinct stream URL).
+  getLines: function (item) {
+    if (!item || !item.extra || !item.extra.url) return [];
+    return lvLines(item, lvAll(Date.now()));
+  },
+  getMediaSource: function (item, qualityId, lineId) {
+    var url = String((item && item.extra && item.extra.url) || ''), line = null;
+    var all, i, pos, sid, idx, ch;
+    if (lineId != null && lineId !== '' && String(lineId) !== String((item && item.id) || '')) {
+      all = lvAll(Date.now()); // cached; unknown lineId simply keeps the default url
+      pos = String(lineId).lastIndexOf(':');
+      if (pos > 0) {
+        sid = String(lineId).slice(0, pos);
+        idx = Number(String(lineId).slice(pos + 1));
+        for (i = 0; i < all.length; i++) {
+          if (all[i].src.id === sid && all[i].channels && all[i].channels[idx]) {
+            ch = all[i].channels[idx];
+            url = ch.url;
+            line = {id: String(lineId), label: all[i].src.name};
+            break;
+          }
+        }
+      }
+    }
     if (!url && item && /^https?:\/\//i.test(String(item.id || ''))) url = String(item.id);
     if (!/^https?:\/\//i.test(url)) throw new Error('频道地址无效');
     var res = {url: url, kind: 'video', headers: lvHeaders(), backupUrls: []};
+    if (line) res.line = line;
     if (/\.m3u8(\?|#|$)/i.test(url)) res.mime = 'application/x-mpegURL';
     else if (/\.ts(\?|#|$)/i.test(url)) res.mime = 'video/mp2t';
     return res;

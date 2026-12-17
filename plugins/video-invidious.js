@@ -19,6 +19,22 @@ function ivHeaders() {return {'User-Agent':IV_UA,Accept:'application/json'};}
 function ivHost(base) {return String(base).replace(/^https?:\/\//,'');}
 function ivErr(e) {return String((e&&e.message)||e);}
 function ivAbs(base, url) {var u = String(url||''); return u.charAt(0) === '/' ? base + u : u;}
+// userVariables.mirrors: extra instance base URLs (one per line), tried BEFORE the built-ins.
+// Health memory ("iv.down" / "iv.best") keeps indices into this combined list; after editing
+// mirrors a stale index only reorders one retry, the next success re-marks it.
+function ivMirrors() {
+  var lines = String(env.get('mirrors') || '').split(/\r?\n/), out = [], i, u;
+  for (i = 0; i < lines.length; i++) {
+    u = lines[i].replace(/^\s+|\s+$/g, '').replace(/\/+$/, '');
+    if (/^https?:\/\//i.test(u) && out.indexOf(u) < 0) out.push(u);
+  }
+  return out;
+}
+function ivInstances() {
+  var out = ivMirrors(), i;
+  for (i = 0; i < IV_INSTANCES.length; i++) if (out.indexOf(IV_INSTANCES[i]) < 0) out.push(IV_INSTANCES[i]);
+  return out;
+}
 // Instance health memory ("iv.down"): index -> last failure time. Failed instances sink behind
 // healthy ones in the rotation; marks expire after IV_DOWN_TTL so sick instances get retried.
 // Without this, two sick instances in front of the order can eat the whole call budget.
@@ -30,12 +46,12 @@ function ivMarkDown(idx) {
 }
 function ivSavedBest() {
   var raw = storage.get('iv.best');
-  return (typeof raw === 'number' && raw >= 0 && raw < IV_INSTANCES.length) ? raw : -1;
+  return (typeof raw === 'number' && raw >= 0 && raw < ivInstances().length) ? raw : -1;
 }
 function ivOrder() {
   var now = Date.now(), down = storage.get('iv.down') || {}, saved = ivSavedBest(), at;
-  var list = [], i;
-  for (i = 0; i < IV_INSTANCES.length; i++) {
+  var list = [], i, inst = ivInstances();
+  for (i = 0; i < inst.length; i++) {
     at = Number(down[i]) || 0;
     if (now - at > IV_DOWN_TTL) at = 0; // expired mark: treat as never failed
     list.push({idx: i, at: at});
@@ -53,10 +69,10 @@ function ivOrder() {
 // without formats); false = this instance failed, try the next one.
 // Returns {value, base}; throws a combined error when every instance fails or the budget runs out.
 function ivGet(path, start, ok) {
-  var order = ivOrder(), i;
+  var order = ivOrder(), inst = ivInstances(), i;
   var errors = [];
   for (i = 0; i < order.length; i++) {
-    var idx = order[i], base = IV_INSTANCES[idx];
+    var idx = order[i], base = inst[idx];
     var left = IV_BUDGET - (Date.now() - start) - 400;
     if (left < 2000) break; // not enough room for another request; report what we have
     var value;
@@ -234,9 +250,10 @@ function ivPipedVideo(id, start) {
   throw new Error('Piped 未返回视频流');
 }
 var plugin = {
-  id:'mm.video.invidious', name:'Invidious 视频', version:'1.0.0', author:'MMPlayerEx（实例故障切换沿用 music-invidious，DASH 取流参照 video-bilibili）',
-  description:'YouTube 视频源：经 Invidious 公共实例获取热门 / 流行 / 关键词搜索；粘贴视频链接（youtube.com / youtu.be / shorts / embed / 11 位 ID）或播放列表链接直接打开；搜索支持播放列表。播放取 DASH 画面流 + 音频流（宿主以外挂音轨合成），同分辨率优先 AVC，无分离流时退回混合流，Piped 接口兜底。无配置、无 Cookie；4 个实例硬编码，失效自动换、病实例下沉记忆，视频/播放列表大响应缓存 45 分钟（翻页与切画质不重复请求）。怪癖：实例为第三方公开接口，可能随时 403 / 超时，换个搜索结果通常可解；搜索过滤直播；无字幕；极大的播放列表（响应超 3 MB）可能打不开。',
+  id:'mm.video.invidious', name:'Invidious 视频', version:'1.1.0', author:'MMPlayerEx（实例故障切换沿用 music-invidious，DASH 取流参照 video-bilibili）',
+  description:'YouTube 视频源：经 Invidious 公共实例获取热门 / 流行 / 关键词搜索；粘贴视频链接（youtube.com / youtu.be / shorts / embed / 11 位 ID）或播放列表链接直接打开；搜索支持播放列表。播放取 DASH 画面流 + 音频流（宿主以外挂音轨合成），同分辨率优先 AVC，无分离流时退回混合流，Piped 接口兜底。无 Cookie；4 个实例硬编码，userVariables.mirrors 可每行追加自定义实例地址（按顺序在内置实例之前尝试）；失效自动换、病实例下沉记忆，视频/播放列表大响应缓存 45 分钟（翻页与切画质不重复请求）。怪癖：实例为第三方公开接口，可能随时 403 / 超时，换个搜索结果通常可解；搜索过滤直播；无字幕；极大的播放列表（响应超 3 MB）可能打不开。',
   type:'video',
+  userVariables:[{key:'mirrors', name:'自定义实例', hint:'每行一个 Invidious 实例地址（如 https://inv.nadeko.net），按顺序在内置实例之前尝试；留空只用内置实例', multiline:true}],
   getRecommendCategories:function () {return [{id:'trending', name:'热门'}, {id:'popular', name:'流行'}];},
   recommend:function (page, category) {
     var start = Date.now(), p = Math.max(1, Number(page)||1);

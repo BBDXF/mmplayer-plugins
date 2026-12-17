@@ -23,7 +23,7 @@
 | `music-fma.js` | `mm.music.fma` | 音乐 | Free Music Archive CC 免费音乐，多为 320K MP3（部分 FLAC）；匿名可用，无需登录 | Free Music Archive |
 | `music-fnos.js` | `mm.music.fnos` | 音乐 | 飞牛 fnOS 自建音乐库：搜索 / 浏览 NAS 本地曲库并直出服务器原始文件（不转码，多为无损 FLAC/DSF），歌词来自服务器；需填服务器地址 + 用户名 + 密码；无匿名模式 | fnOS 飞牛音乐（自建） |
 | `music-internetarchive.js` | `mm.music.internetarchive` | 音乐 | 互联网档案馆音频：公有版权 / 独立厂牌 / 现场录音，常有 FLAC；条目检索并展开为单曲；匿名可用 | Internet Archive |
-| `music-invidious.js` | `mm.music.invidious` | 音乐 | 经 Invidious 公共实例播放 YouTube 音频（4 个硬编码实例，失效自动换）；Piped 兜底；无配置、无 Cookie、无歌词 | Invidious 实例（+ Piped 兜底） |
+| `music-invidious.js` | `mm.music.invidious` | 音乐 | 经 Invidious 公共实例播放 YouTube 音频（4 个硬编码实例，失效自动换）；Piped 兜底；设置可配自定义实例（优先尝试）；无 Cookie、无歌词 | Invidious 实例（+ Piped 兜底） |
 | `music-jamendo.js` | `mm.music.jamendo` | 音乐 | Jamendo CC 独立音乐：走带逐路径签名的公开接口，约 128–160kbps VBR 整首下载；匿名可用，无需 client_id | Jamendo |
 | `music-kugou.js` | `mm.music.kugou` | 音乐 | 酷狗搜索 / 播放地址解析 / 歌词 / 榜单；可选 Cookie 解锁 VIP / 更高音质；匿名可播完整 128K | 酷狗（m.kugou.com） |
 | `music-kuwo.js` | `mm.music.kuwo` | 音乐 | 酷我搜索 / 经车机接口按音质取链（FLAC / 320K / 192K OGG / 128K）；歌词内置；可选 Cookie | 酷我音乐 |
@@ -35,9 +35,9 @@
 | `music-radio-cn.js` | `mm.music.radio-cn` | 音乐 | 国内直播电台：蜻蜓 FM、喜马拉雅、云听 + Radio Browser 中国电台与央广静态流；按来源 / 省份 / 类别浏览 | 蜻蜓 FM、喜马拉雅、radio.cn |
 | `music-wikimedia.js` | `mm.music.wikimedia` | 音乐 | 维基共享资源公有版权 / CC 音频，常有 FLAC/OGG 原文件；MediaWiki API；匿名可用 | Wikimedia Commons |
 | `video-bilibili.js` | `mm.video.bilibili` | 视频 | 哔哩哔哩视频：热门 / 分区排行 / 搜索，解析 BV、UP 合集、收藏夹链接；DASH 画面流 + 音频流（外挂音轨），可选清晰度；可选登录 Cookie 解锁收藏夹与高清 | 哔哩哔哩 |
-| `video-invidious.js` | `mm.video.invidious` | 视频 | YouTube 视频：经 Invidious 公共实例热门 / 流行 / 关键词搜索，解析视频与播放列表链接；DASH 画面流 + 音频流（外挂音轨）多档清晰度，混合流兜底，Piped 接口救底；实例故障切换 + 健康记忆，大响应缓存 45 分钟 | Invidious / Piped |
-| `video-live.js` | `mm.video.live` | 视频 | IPTV 直播：内置 fanmingming 三份频道表（移动 ITV / 联通高清 / IPv6），按来源与分组浏览、频道名搜索；粘贴 M3U 地址当频道表、m3u8 / ts 流地址直接播放、频道名直接定位；设置可配自定义 M3U 地址；频道表缓存 24 小时 + 旧缓存兜底 + jsdelivr 镜像 | fanmingming/live（GitHub） |
-| `video-cms.js` | `mm.video.cms` | 视频 | MacCMS V10 影视站：内置量子 / 最大 / 暴风资源站，分类浏览 + 关键词搜索；影片点开即播（自动选 m3u8 线路），多集影片「打开专辑」选集与切换线路（跨线路自动备份）；粘贴流地址、详情页链接或影片 ID 直接打开；设置可配任意 MacCMS 站点；分类缓存 6 小时、详情缓存 30 分钟 | MacCMS provide/vod |
+| `video-invidious.js` | `mm.video.invidious` | 视频 | YouTube 视频：经 Invidious 公共实例热门 / 流行 / 关键词搜索，解析视频与播放列表链接；DASH 画面流 + 音频流（外挂音轨）多档清晰度，混合流兜底，Piped 接口救底；实例故障切换 + 健康记忆，设置可配自定义实例（优先尝试），大响应缓存 45 分钟 | Invidious / Piped |
+| `video-live.js` | `mm.video.live` | 视频 | IPTV 直播：内置 fanmingming 三份频道表（移动 ITV / 联通高清 / IPv6），按来源与分组浏览、频道名搜索；同名频道跨列表合并为同一频道的线路（播放器「线路」按钮切换）；粘贴 M3U 地址当频道表、m3u8 / ts 流地址直接播放、频道名直接定位；设置可配自定义 M3U 地址；频道表缓存 24 小时 + 旧缓存兜底 + jsdelivr 镜像 | fanmingming/live（GitHub） |
+| `video-cms.js` | `mm.video.cms` | 视频 | MacCMS V10 影视站：内置量子 / 最大 / 暴风资源站，分类浏览 + 关键词搜索；影片点开即播（自动选 m3u8 线路），多集影片「打开专辑」选集，其他播放源经播放器「线路」按钮切换（跨线路自动备份）；粘贴流地址、详情页链接或影片 ID 直接打开；设置可配任意 MacCMS 站点或镜像接口；分类缓存 6 小时、详情缓存 30 分钟 | MacCMS provide/vod |
 
 ## 免责声明
 

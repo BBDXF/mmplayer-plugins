@@ -14,6 +14,22 @@ function ivHeaders() {return {'User-Agent':IV_UA,Accept:'application/json'};}
 function ivHost(base) {return String(base).replace(/^https?:\/\//,'');}
 function ivErr(e) {return String((e&&e.message)||e);}
 function ivKbps(v) {return Math.round((Number(v)||0)/1000);}
+// userVariables.mirrors: extra instance base URLs (one per line), tried BEFORE the built-ins.
+// "iv.best" keeps an index into this combined list; after editing mirrors a stale index only
+// reorders one retry, the next success re-marks it.
+function ivMirrors() {
+  var lines = String(env.get('mirrors') || '').split(/\r?\n/), out = [], i, u;
+  for (i = 0; i < lines.length; i++) {
+    u = lines[i].replace(/^\s+|\s+$/g, '').replace(/\/+$/, '');
+    if (/^https?:\/\//i.test(u) && out.indexOf(u) < 0) out.push(u);
+  }
+  return out;
+}
+function ivInstances() {
+  var out = ivMirrors(), i;
+  for (i = 0; i < IV_INSTANCES.length; i++) if (out.indexOf(IV_INSTANCES[i]) < 0) out.push(IV_INSTANCES[i]);
+  return out;
+}
 function ivSong(video, base) {
   var thumbs = video.videoThumbnails || [], art = '', i;
   for (i = 0; i < thumbs.length; i++) if (String(thumbs[i].quality || '').indexOf('maxres') === 0) {art = thumbs[i].url || ''; break;}
@@ -26,14 +42,14 @@ function ivSong(video, base) {
 // GET an Invidious API path, trying instances in order (last healthy one first).
 // Returns {value, base}; throws a combined error when every instance fails or the budget runs out.
 function ivGet(path, start) {
-  var raw = storage.get('iv.best');
-  var saved = (typeof raw === 'number' && raw >= 0 && raw < IV_INSTANCES.length) ? raw : -1;
+  var inst = ivInstances(), raw = storage.get('iv.best');
+  var saved = (typeof raw === 'number' && raw >= 0 && raw < inst.length) ? raw : -1;
   var order = [], i;
   if (saved >= 0) order.push(saved);
-  for (i = 0; i < IV_INSTANCES.length; i++) if (i !== saved) order.push(i);
+  for (i = 0; i < inst.length; i++) if (i !== saved) order.push(i);
   var errors = [];
   for (i = 0; i < order.length; i++) {
-    var idx = order[i], base = IV_INSTANCES[idx];
+    var idx = order[i], base = inst[idx];
     var left = IV_BUDGET - (Date.now() - start) - 400;
     if (left < 2000) break; // not enough room for another request; report what we have
     var value;
@@ -83,7 +99,8 @@ function ivPiped(id, start) {
     mime:'audio/webm', backupUrls:[], duration:(Number(data.duration)||0)*1000};
 }
 var plugin = {
-  id:'mm.music.invidious', name:'Invidious', version:'1.1.0', author:'AndyPlayer',description:'经 Invidious 公共实例播放 YouTube 音频流：关键词搜索视频、取纯音频流（opus 优先，其次 m4a），无纯音频流时退回混合视频音频或 Piped 接口兜底。无配置、无 Cookie；实例硬编码在插件里（4 个），失效时自动换下一个并记住最健康的一个。匿名全可用。怪癖：个别视频/CDN 组合会 403，换一个搜索结果通常可解；无歌词（歌词插件负责）；直播中视频被过滤。', type:'music',
+  id:'mm.music.invidious', name:'Invidious', version:'1.2.0', author:'AndyPlayer',description:'经 Invidious 公共实例播放 YouTube 音频流：关键词搜索视频、取纯音频流（opus 优先，其次 m4a），无纯音频流时退回混合视频音频或 Piped 接口兜底。无 Cookie；实例硬编码 4 个，userVariables.mirrors 可每行追加自定义实例地址（按顺序在内置实例之前尝试），失效时自动换下一个并记住最健康的一个。匿名全可用。怪癖：个别视频/CDN 组合会 403，换一个搜索结果通常可解；无歌词（歌词插件负责）；直播中视频被过滤。', type:'music',
+  userVariables:[{key:'mirrors', name:'自定义实例', hint:'每行一个 Invidious 实例地址（如 https://inv.nadeko.net），按顺序在内置实例之前尝试；留空只用内置实例', multiline:true}],
   search:function (keyword, page) {
     var p = Math.max(1, Number(page)||1), start = Date.now();
     var res = ivGet('/api/v1/search?q=' + encodeURIComponent(String(keyword||'')) + '&type=video&limit=20&page=' + p, start);
@@ -124,8 +141,8 @@ var plugin = {
 (function () {
   var raw = plugin.getMediaSource;
   if (typeof raw !== 'function') return;
-  plugin.getMediaSource = function (song, qualityId) {
-    var r = raw.call(plugin, song, qualityId);
+  plugin.getMediaSource = function (song, qualityId, lineId) {
+    var r = raw.call(plugin, song, qualityId, lineId); // lineId: unused here (no getLines), passed through
     if (!r || typeof r !== 'object') return r;
     if (!r.kind) r.kind = 'audio';
     if (!r.quality) r.quality = {id: 'default', label: '默认'};
