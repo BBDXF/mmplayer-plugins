@@ -1,6 +1,6 @@
 # Plugins
 
-Twenty-five plugins, each a **single self-contained `.js` file** — some ported from [andyplayer](https://github.com/), some new: 4 lyrics, 18 music, 3 videos. Release packages do not include them; copy the files you want into `<dataDir>/plugins` (or `<exe dir>/plugins`).
+Twenty-six plugins, each a **single self-contained `.js` file** — some ported from [andyplayer](https://github.com/), some new: 4 lyrics, 18 music, 4 videos. Release packages do not include them; copy the files you want into `<dataDir>/plugins` (or `<exe dir>/plugins`).
 The plugin spec and examples are on the `main` branch: [PLUGIN-SPEC.md](https://github.com/BBDXF/mmplayer-plugins/blob/main/PLUGIN-SPEC.md).
 
 ## Lyrics
@@ -37,6 +37,7 @@ The plugin spec and examples are on the `main` branch: [PLUGIN-SPEC.md](https://
 | `video-bilibili.js` | `mm.video.bilibili` | video | Bilibili videos: popular / category rankings / search, BV / season / favorites links; DASH picture + audio streams (external audio track) with quality choice; optional login cookie unlocks favorites & HD | Bilibili |
 | `video-invidious.js` | `mm.video.invidious` | video | YouTube via public Invidious instances: trending / popular / keyword search, watch / playlist link resolving; DASH picture + audio streams (external audio track) with quality tiers, muxed fallback, Piped last resort; instance failover with health memory, 45-min response cache | Invidious / Piped |
 | `video-live.js` | `mm.video.live` | video | Live TV (IPTV): built-in fanmingming channel lists (移动 ITV / 联通高清 / IPv6) browsable by source & group, channel-name search; paste an M3U URL to browse it, an m3u8 / ts stream URL to play it directly, or a channel name to jump to it; custom M3U URL via settings; 24-h list cache with stale fallback + jsdelivr mirror | fanmingming/live (GitHub) |
+| `video-cms.js` | `mm.video.cms` | video | MacCMS V10 resource sites: built-in 量子 / 最大 / 暴风 feeds, category browsing + keyword search; click a vod to play (first m3u8 line wins), multi-episode vods open an album for episode & line switching with cross-line backups; paste stream URLs, detail links or a vod id; custom MacCMS site via settings; 6-h category & 30-min detail caches | MacCMS provide/vod |
 
 ## Disclaimer
 
@@ -88,6 +89,7 @@ https://raw.githubusercontent.com/BBDXF/mmplayer-plugins/mmplayer-ex/plugins/mus
 https://raw.githubusercontent.com/BBDXF/mmplayer-plugins/mmplayer-ex/plugins/video-bilibili.js
 https://raw.githubusercontent.com/BBDXF/mmplayer-plugins/mmplayer-ex/plugins/video-invidious.js
 https://raw.githubusercontent.com/BBDXF/mmplayer-plugins/mmplayer-ex/plugins/video-live.js
+https://raw.githubusercontent.com/BBDXF/mmplayer-plugins/mmplayer-ex/plugins/video-cms.js
 ```
 
 - Disable / remove: switch the plugin off in the app's plugin page, or delete the file.
