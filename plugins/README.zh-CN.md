@@ -1,11 +1,12 @@
 # 内置插件
 
-22 个插件，每个都是**单文件、自包含的 `.js`**——部分从 [andyplayer](https://github.com/) 移植，部分为新写。发布包不含这些插件；把需要的文件复制到 `<数据目录>/plugins`（或 `<程序目录>/plugins`）。
+23 个插件，每个都是**单文件、自包含的 `.js`**——部分从 [andyplayer](https://github.com/) 移植，部分为新写。发布包不含这些插件；把需要的文件复制到 `<数据目录>/plugins`（或 `<程序目录>/plugins`）。
 
 | 文件 | 插件 id | 类型 | 功能 | 第三方服务 |
 |---|---|---|---|---|
 | `music-audius.js` | `mm.music.audius` | 音乐 | Audius 去中心化音乐平台源（欧美独立 / 电子为主）：推荐（trending 热门曲目）+ 流派分类浏览、歌曲搜索；免费曲目即完整 MP3 320K；可选 apiKey 仅个别受限曲目需要；歌词先试 Audius lrc 接口，落空再查 LRCLIB | Audius（+ LRCLIB 兜底） |
 | `music-bilibili.js` | `mm.music.bilibili` | 音乐 | 搜索 / 推荐 / 播放 B 站视频音频；可选登录 Cookie 解锁收藏夹与合集 | 哔哩哔哩 |
+| `video-bilibili.js` | `mm.video.bilibili` | 视频 | 哔哩哔哩视频：热门 / 分区排行 / 搜索，解析 BV、UP 合集、收藏夹链接；DASH 画面流 + 音频流（外挂音轨），可选清晰度；可选登录 Cookie 解锁收藏夹与高清 | 哔哩哔哩 |
 | `music-invidious.js` | `mm.music.invidious` | 音乐 | 经 Invidious 公共实例播放 YouTube 音频（4 个硬编码实例，失效自动换）；Piped 兜底；无配置、无 Cookie、无歌词 | Invidious 实例（+ Piped 兜底） |
 | `music-kugou.js` | `mm.music.kugou` | 音乐 | 酷狗搜索 / 播放地址解析 / 歌词 / 榜单；可选 Cookie 解锁 VIP / 更高音质；匿名可播完整 128K | 酷狗（m.kugou.com） |
 | `music-kuwo.js` | `mm.music.kuwo` | 音乐 | 酷我搜索 / 经车机接口按音质取链（FLAC / 320K / 192K OGG / 128K）；歌词内置；可选 Cookie | 酷我音乐 |
