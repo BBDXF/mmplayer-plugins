@@ -7,6 +7,9 @@
 // Spec v3 lines: the same channel appearing in several lists is one channel with several 线路 —
 // getLines matches by normalized name (tvgName too), one line per distinct stream URL; list
 // browsing is unchanged, duplicates still show under each source.
+// Stable channel ids since 1.2.1: <srcId>:<key>, key = lvNorm(name)+'|'+lvNorm(group) (+ ~n for
+// same-name+group duplicates within one source), so favourites / queue entries survive upstream
+// list refreshes; legacy <srcId>:<idx> ids still resolve (index, name-checked, then extra.url).
 var LV_BUDGET = 14000; // total per-call budget; the host aborts a call at 15 s wall clock
 var LV_TIMEOUT = 9000; // per-request cap (lists are 25-50 KB, they arrive in ~1 s when reachable)
 var LV_CACHE_TTL = 86400000; // 24 h
@@ -107,26 +110,78 @@ function lvAll(start) {
   }
   return out;
 }
-function lvItem(srcId, idx, ch) {
-  return {id: srcId + ':' + idx, title: ch.name, artist: ch.group || '其他', artwork: ch.logo || '', duration: 0, live: true,
+function lvItem(srcId, key, ch) {
+  return {id: srcId + ':' + key, title: ch.name, artist: ch.group || '其他', artwork: ch.logo || '', duration: 0, live: true,
     extra: {kind: 'live', url: ch.url, tvgName: ch.tvgName || '', group: ch.group || '其他'}};
 }
 function lvNorm(s) {return String(s == null ? '' : s).trim().toLowerCase();}
+// ---- stable ids -------------------------------------------------------------------------------------
+// Key = lvNorm(name) + '|' + lvNorm(group), length bounded; same name+group inside one source are
+// duplicates (different URLs) and get ~2, ~3... by order of appearance — unique per (source, name,
+// group). Computed from the full channel list so keys never depend on a channel's position.
+function lvBaseKey(ch) {
+  var k = lvNorm(ch.name) + '|' + lvNorm(ch.group);
+  return k.length > 96 ? k.slice(0, 96) : k;
+}
+function lvKeys(channels) {
+  var out = [], seen = {}, i, k, n;
+  for (i = 0; i < channels.length; i++) {
+    k = lvBaseKey(channels[i]);
+    n = (seen[k] || 0) + 1;
+    seen[k] = n;
+    out.push(n > 1 ? k + '~' + n : k);
+  }
+  return out;
+}
+// Resolve "<srcId>:<key>" (stable) or "<srcId>:<idx>" (legacy) inside the loaded sources;
+// returns {src, ch} or null. A legacy index is only trusted when that channel's name still
+// matches the item title — otherwise the list shifted under the id and extra.url wins.
+function lvFind(all, sid, rest, item) {
+  var i, j, keys, ch;
+  if (!all) return null;
+  for (i = 0; i < all.length; i++) {
+    if (all[i].src.id !== sid || !all[i].channels) continue;
+    if (/^\d+$/.test(rest)) { // legacy <srcId>:<idx>
+      ch = all[i].channels[Number(rest)];
+      return (ch && (!item || !item.title || lvNorm(ch.name) === lvNorm(item.title))) ? {src: all[i].src, ch: ch} : null;
+    }
+    keys = lvKeys(all[i].channels);
+    for (j = 0; j < keys.length; j++) {
+      if (keys[j] === rest) return {src: all[i].src, ch: all[i].channels[j]};
+    }
+  }
+  return null;
+}
+// Last-resort fallback: first channel with the same normalized name (or tvgName) in any source.
+function lvFindByName(all, item) {
+  var name = lvNorm(item && item.title), tvg = lvNorm(item && item.extra && item.extra.tvgName), i, j, ch;
+  if (!name && !tvg) return null;
+  for (i = 0; i < all.length; i++) {
+    if (!all[i].channels) continue;
+    for (j = 0; j < all[i].channels.length; j++) {
+      ch = all[i].channels[j];
+      if (name && lvNorm(ch.name) === name) return ch;
+      if (tvg && lvNorm(ch.tvgName) === tvg) return ch;
+    }
+  }
+  return null;
+}
 // Spec v3 lines: channels with the same normalized name (tvgName too) across all sources are
 // lines of one channel; one line per distinct stream URL, the item's own channel stays first.
 function lvLines(item, all) {
   var name = lvNorm(item && item.title), tvg = lvNorm(item && item.extra && item.extra.tvgName);
-  var out = [], seen = {}, perSrc = {}, i, j, sid, ch;
+  var out = [], seen = {}, perSrc = {}, i, j, sid, ch, keys;
   for (i = 0; i < all.length; i++) {
     sid = all[i].src.id;
     if (!all[i].channels) continue;
+    keys = lvKeys(all[i].channels);
     for (j = 0; j < all[i].channels.length; j++) {
       ch = all[i].channels[j];
       if (lvNorm(ch.name) !== name && !(tvg && lvNorm(ch.tvgName) === tvg)) continue;
       if (seen[ch.url]) continue;
       seen[ch.url] = 1;
       perSrc[sid] = (perSrc[sid] || 0) + 1;
-      out.push({id: sid + ':' + j, label: all[i].src.name + (perSrc[sid] > 1 ? ' #' + perSrc[sid] : '')});
+      out.push({id: sid + ':' + keys[j], label: all[i].src.name + (perSrc[sid] > 1 ? ' #' + perSrc[sid] : '')});
     }
   }
   for (i = 0; i < out.length; i++) {
@@ -135,7 +190,7 @@ function lvLines(item, all) {
   return out;
 }
 var plugin = {
-  id: 'mm.video.live', name: 'IPTV 直播', version: '1.2.0', author: 'MMPlayerEx',
+  id: 'mm.video.live', name: 'IPTV 直播', version: '1.2.1', author: 'MMPlayerEx',
   description: '直播电视（IPTV）：内置四份 GitHub 持续更新的频道表（综合精选 / 央视卫视 / 精选目录 / 联通高清），按来源与分组浏览、频道名搜索；同名频道在多个来源 / 列表下重复出现时，它们是同一频道的不同线路——用播放器「线路」按钮切换（按流地址去重，当前频道排首位）；粘贴 M3U 地址可当频道表浏览，粘贴 m3u8 / ts 流地址直接播放，粘贴频道名直接定位；userVariables.url 可配置任意自定义 M3U 地址（设置后只用它）。频道表缓存 24 小时，拉取失败自动用旧缓存，raw.githubusercontent 不通时走 jsdelivr 镜像。怪癖：频道能否播放取决于网络——移动 / 联通 / IPv6 源在不同网络下互有胜负（部分频道需国内网络或 IPv6）；无 EPG / 回看；清晰度跟随流本身。',
   type: 'video',
   userVariables: [{key: 'url', name: '自定义 M3U 地址', hint: '留空使用内置源；填任意 M3U 直播列表地址（如 iptv-org 的国家列表），设置后只使用该源'}],
@@ -154,16 +209,17 @@ var plugin = {
   },
   recommend: function (page, category) {
     var start = Date.now(), p = Math.max(1, Number(page) || 1);
-    var all = lvAll(start), c = String(category || ''), i, j, sid = c, grp = '', items, list;
+    var all = lvAll(start), c = String(category || ''), i, j, sid = c, grp = '', items, list, keys;
     if (c.indexOf(':') >= 0) {sid = c.slice(0, c.indexOf(':')); grp = c.slice(c.indexOf(':') + 1);}
     for (i = 0; i < all.length; i++) {
       if (all[i].src.id !== sid) continue;
       if (!all[i].channels) throw new Error(all[i].error || '频道列表获取失败');
       list = all[i].channels;
       items = [];
+      keys = lvKeys(list);
       for (j = 0; j < list.length; j++) {
         if (grp && (list[j].group || '其他') !== grp) continue;
-        items.push(lvItem(sid, j, list[j]));
+        items.push(lvItem(sid, keys[j], list[j]));
       }
       return {items: items.slice((p - 1) * 20, p * 20), hasMore: items.length > p * 20};
     }
@@ -171,20 +227,21 @@ var plugin = {
   },
   search: function (keyword, page) {
     var start = Date.now(), p = Math.max(1, Number(page) || 1), k = String(keyword || '').toLowerCase();
-    var all = lvAll(start), items = [], i, j, list, ch;
+    var all = lvAll(start), items = [], i, j, list, ch, keys;
     for (i = 0; i < all.length; i++) {
       if (!all[i].channels) continue; // partial results beat an error
       list = all[i].channels;
+      keys = lvKeys(list);
       for (j = 0; j < list.length; j++) {
         ch = list[j];
         if ((ch.name + ' ' + (ch.tvgName || '') + ' ' + (ch.group || '')).toLowerCase().indexOf(k) < 0) continue;
-        items.push(lvItem(all[i].src.id, j, ch));
+        items.push(lvItem(all[i].src.id, keys[j], ch));
       }
     }
     return {items: items.slice((p - 1) * 20, p * 20), hasMore: items.length > p * 20};
   },
   resolveUrl: function (text) {
-    var value = String(text || '').trim(), i, j, all, list, ch, k = value.toLowerCase();
+    var value = String(text || '').trim(), i, j, all, list, ch, keys, k = value.toLowerCase();
     if (/^https?:\/\//i.test(value)) {
       if (/\.m3u(\?|#|$)/i.test(value)) {
         var channels = lvLoadUrl(value, Date.now());
@@ -207,10 +264,11 @@ var plugin = {
     for (i = 0; i < all.length; i++) {
       if (!all[i].channels) continue;
       list = all[i].channels;
+      keys = lvKeys(list);
       for (j = 0; j < list.length; j++) {
         ch = list[j];
         if (ch.name.toLowerCase().indexOf(k) < 0 && (ch.tvgName || '').toLowerCase().indexOf(k) < 0) continue;
-        return {kind: 'song', song: lvItem(all[i].src.id, j, ch)};
+        return {kind: 'song', song: lvItem(all[i].src.id, keys[j], ch)};
       }
     }
     throw new Error('未找到频道：' + value);
@@ -220,8 +278,8 @@ var plugin = {
     var url = String((album && album.extra && album.extra.url) || '');
     if (!/^https?:\/\//i.test(url)) throw new Error('播放列表地址无效');
     var channels = lvLoadUrl(url, Date.now());
-    var srcId = String((album && album.id) || 'src:url'), items = [], j;
-    for (j = (p - 1) * 30; j < channels.length && j < p * 30; j++) items.push(lvItem(srcId, j, channels[j]));
+    var srcId = String((album && album.id) || 'src:url'), items = [], keys = lvKeys(channels), j;
+    for (j = (p - 1) * 30; j < channels.length && j < p * 30; j++) items.push(lvItem(srcId, keys[j], channels[j]));
     var meta = {id: srcId, title: String((album && album.title) || 'M3U 列表'), artist: '', artwork: '',
       count: channels.length, extra: {kind: 'live-list', url: url}};
     return {album: meta, items: items, hasMore: p * 30 < channels.length};
@@ -232,25 +290,34 @@ var plugin = {
     return lvLines(item, lvAll(Date.now()));
   },
   getMediaSource: function (item, qualityId, lineId) {
-    var url = String((item && item.extra && item.extra.url) || ''), line = null;
-    var all, i, pos, sid, idx, ch;
+    var url = '', line = null, found = null, all = null, pos, ch;
     if (lineId != null && lineId !== '' && String(lineId) !== String((item && item.id) || '')) {
-      all = lvAll(Date.now()); // cached; unknown lineId simply keeps the default url
-      pos = String(lineId).lastIndexOf(':');
+      all = lvAll(Date.now()); // cached; an unknown lineId simply keeps the default resolution
+      pos = String(lineId).indexOf(':');
       if (pos > 0) {
-        sid = String(lineId).slice(0, pos);
-        idx = Number(String(lineId).slice(pos + 1));
-        for (i = 0; i < all.length; i++) {
-          if (all[i].src.id === sid && all[i].channels && all[i].channels[idx]) {
-            ch = all[i].channels[idx];
-            url = ch.url;
-            line = {id: String(lineId), label: all[i].src.name};
-            break;
-          }
+        found = lvFind(all, String(lineId).slice(0, pos), String(lineId).slice(pos + 1), item);
+        if (found) {
+          url = found.ch.url;
+          line = {id: String(lineId), label: found.src.name};
         }
       }
     }
+    // No usable line: resolve the item by its own id — stable key (or legacy index, name-checked)
+    // first, then the item's extra.url, then the id as a bare stream URL.
+    if (!url && item && item.id) {
+      if (!all) all = lvAll(Date.now());
+      pos = String(item.id).indexOf(':');
+      if (pos > 0) found = lvFind(all, String(item.id).slice(0, pos), String(item.id).slice(pos + 1), item);
+      if (found) url = found.ch.url;
+    }
+    if (!url) url = String((item && item.extra && item.extra.url) || '');
     if (!url && item && /^https?:\/\//i.test(String(item.id || ''))) url = String(item.id);
+    if (!/^https?:\/\//i.test(url)) {
+      // second fallback: same normalized name / tvgName in any source
+      if (!all) all = lvAll(Date.now());
+      ch = lvFindByName(all, item);
+      if (ch) url = ch.url;
+    }
     if (!/^https?:\/\//i.test(url)) throw new Error('频道地址无效');
     var res = {url: url, kind: 'video', headers: lvHeaders(), backupUrls: []};
     if (line) res.line = line;
