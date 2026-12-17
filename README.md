@@ -25,7 +25,7 @@ git clone --branch mmplayer-ex https://github.com/BBDXF/mmplayer-plugins.git
 
 # 插件规范（音频 / 视频）v2
 
-MMPlayerEx 沿用 andyplayer 的单文件插件格式，并在其上加入 **视频类** 与 **外挂音轨 / 字幕** 等字段。
+MMPlayerEx 沿用 andyplayer 的单文件插件格式，并在其上加入 **视频类** 插件与 **外挂音轨**（`audioUrl`）字段。
 **已有的 music / lyrics 插件无需任何修改**；v2 的所有新增字段都是可选的，宿主忽略不认识的字段。
 
 ## 1. 文件与沙箱
