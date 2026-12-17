@@ -124,6 +124,9 @@ getMediaSource: function (item, qualityId, lineId) {
 - **`getSources()`**（可选函数）：返回 `[{id, label}]`，表示插件内部的多个来源（CMS 的各站点、直播的各列表、LX 的各平台）。
   宿主对每个来源分别搜索；没有该函数的插件视为单一来源，且只在“别的插件”中被搜索。
 - 条目可带顶层可选字段 `query`（string）：换源时用来搜索的文本，缺省为 `title`。
+- **在线页选来源**：插件实现 `getSources()` 且返回 ≥ 2 个来源时，宿主在“插件”下拉旁显示“站点 / 平台”下拉；所选 `id` 作为
+  **最后一个参数**传给 `getRecommendCategories(sourceId)`、`recommend(page, category, sourceId)`、`search(keyword, page, type, sourceId)`。
+  `sourceId` 缺省 / 未知 → 第一个来源；旧宿主不传，插件须在无 `sourceId` 时仍可独立工作。
 - 无新清单字段；旧宿主忽略这些函数 / 参数。
 
 **`mirrors` 约定**：key 为 `mirrors` 的 `userVariables` 项（纯多行文本，每行一个 base URL / 实例地址，按顺序尝试；
@@ -143,7 +146,7 @@ getMediaSource: function (item, qualityId, lineId) {
 |---|---|
 | `type:'video'` 插件加载、管理、在“在线”页的视频分类中推荐 / 搜索 / 合集 | 已支持 |
 | `getLines` 线路按钮、`getMediaSource` 的 `lineId` | 已支持（按函数存在性检测，无新清单字段；不实现 `getLines` 的插件不显示线路按钮） |
-| 换源（`getSources`、`search` 的 `sourceId`、条目 `query`） | 已支持（右键菜单 / 播放栏“换源”，只换本次播放） |
+| 来源下拉与换源（`getSources`、`sourceId`、条目 `query`） | 已支持（在线页“站点 / 平台”下拉；右键菜单 / 播放栏“换源”，只换本次播放） |
 | `getMediaSource` 的 `kind:'video'` / `audioUrl` 播放 | 规划中（本规范先行，插件可按此编写） |
 | `login` 网页登录取 Cookie | 暂不支持，请手动把 Cookie 粘贴到插件设置 |
 
