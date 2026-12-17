@@ -7,6 +7,91 @@
 var HUB_ENV = env;
 function hubEnv(k) {return {get: function (name) {return HUB_ENV.get(name === 'cookie' ? 'cookie_' + k : name + '_' + k);}};}
 var HUB = {};
+
+// ---- LXMusic-style fallback (spec v3 lines): extra public proxies for VIP / no-copyright tracks -----------
+// Borrowed from popular LXMusic custom sources (luanmuc/lx-music-source, liuyunss/LX-source, ...):
+// for a song the platform's own API cannot play, ask a couple of open proxies for a direct link and keep
+// the first one whose bytes are real audio. Nothing is cached: their links expire within hours.
+var LX_UA = 'LX-Music-Mobile';
+function lxAudio(url, headers, redirect, timeoutMs) { // GET first 4 KB (like the LX source health probe); real audio is not HTML/JSON
+  try {
+    var h = {}, k;
+    for (k in (headers || {})) h[k] = headers[k];
+    h.Range = 'bytes=0-4095';
+    var r = http.get(url, h, {timeoutMs: timeoutMs || 4000, followRedirects: redirect === true});
+    if (r.status !== 200 && r.status !== 206) return false;
+    var ct = String((r.headers && r.headers['content-type']) || '').toLowerCase();
+    if (/^(text\/html|application\/json|text\/plain)/.test(ct)) return false;
+    return String(r.body || '').length >= 64;
+  } catch (e) {return false;}
+}
+function lxPickAudio(name, list, quality) { // list: functions -> {url, headers, mime, quality}; each candidate is probed before use
+  var i, c, h, got = [], errs = [];
+  for (i = 0; i < list.length; i++) {
+    try {
+      c = list[i]();
+      if (!c || !c.url) throw new Error('无地址');
+      h = c.headers || {};
+      if (!lxAudio(c.url, h, false)) throw new Error('不可播');
+      var u = String(c.url).replace(/^http:\/\//i, 'https://'), ext = u.split('?')[0].split('.').pop().toLowerCase();
+      got.push({url: u, headers: h, mime: c.mime || (ext === 'flac' ? 'audio/flac' : ext === 'm4a' || ext === 'mp4' ? 'audio/mp4' : ext === 'ogg' ? 'audio/ogg' : ext === 'aac' ? 'audio/aac' : 'audio/mpeg'),
+        quality: c.quality || quality, provider: name});
+    } catch (e) {errs.push(name + ' ' + (e && e.message ? e.message : '失败'));}
+  }
+  if (!got.length) throw new Error(errs.join('；') || (name + ' 不可用'));
+  if (got.length > 1) got[0].backupUrls = got.slice(1).map(function (x) {return x.url;});
+  return got[0];
+}
+// 酷我: 星海(signed kwplay redirect) + 常青(kw.php 302 to car CDN). Anonymous; cover VIP and no-copyright tracks.
+function lxKw(id, kval, song) {
+  var q = ['flac', '320k', '128k'].indexOf(kval) >= 0 ? kval : 'flac';
+  var level = q === 'flac' ? 'lossless' : q === '320k' ? 'exhigh' : 'standard';
+  var hMobile = {'User-Agent': LX_UA, Referer: 'https://www.kuwo.cn/'};
+  function xinghai() {
+    var u = 'https://yy.kxwa.top/lx/api/?source=kw&name=' + encodeURIComponent(song.title || '') + '&singer=' + encodeURIComponent(song.artist || '') +
+      '&songmid=' + encodeURIComponent(id) + '&interval=' + encodeURIComponent(String(Math.round((song.duration || 0) / 1000))) + '&quality=' + q;
+    var r = http.get(u, {'User-Agent': LX_UA, 'X-Client': 'lx-aggregate/12.0'}, {timeoutMs: 5000});
+    if (r.status !== 200) throw new Error('HTTP ' + r.status);
+    var d = JSON.parse(r.body);
+    if (Number(d.code) !== 200 || !d.url) throw new Error(d.msg || ('code ' + d.code));
+    return {url: d.url, headers: hMobile, quality: {id: q, label: q === 'flac' ? '无损 FLAC' : q.toUpperCase()}};
+  }
+  function changqing() {
+    var r = http.get('https://musicapi.haitangw.net/music/kw.php?type=mp3&id=' + encodeURIComponent(id) + '&level=' + level, hMobile, {timeoutMs: 4000, followRedirects: false});
+    var loc = r.headers && (r.headers.location || r.headers.Location);
+    var target = 'https://musicapi.haitangw.net/music/kw.php?type=mp3&id=' + encodeURIComponent(id) + '&level=' + level;
+    if (r.status >= 300 && r.status < 400 && loc) {
+      // use the direct CDN address when we can: the redirector is rate limited after a few rapid hits
+      return {url: loc, headers: hMobile, quality: {id: q, label: q === 'flac' ? '无损 FLAC' : '标准/极高 MP3'}};
+    }
+    // 200 with an audio body (CDN served directly)
+    if (r.status === 200 && String(r.body || '').length >= 64) return {url: target, headers: hMobile, quality: {id: q, label: q === 'flac' ? '无损 FLAC' : q.toUpperCase()}};
+    throw new Error('HTTP ' + r.status);
+  }
+  return lxPickAudio('酷我代理', [xinghai, changqing], {id: q, label: q === 'flac' ? '无损 FLAC' : q.toUpperCase()});
+}
+// QQ音乐: 落月(vkeys sign -> stream url) + 寻回寺(backup). Anonymous; cover VIP tracks at 128k/320k/flac.
+function lxTx(mid, tq, song) {
+  var q = ['flac', '320', '192', '128', '96'].indexOf(tq) >= 0 ? tq : '320';
+  var lq = {flac: '10', '320': '8', '192': '6', '128': '6', '96': '6'}[q];
+  var h = {'User-Agent': LX_UA, Referer: 'https://api.vkeys.cn/'};
+  function luoyue() {
+    var r = http.get('https://api.vkeys.cn/music/tencent/song/link?mid=' + encodeURIComponent(mid) + '&quality=' + lq, h, {timeoutMs: 5000});
+    if (r.status !== 200) throw new Error('HTTP ' + r.status);
+    var d = JSON.parse(r.body);
+    if (Number(d.code) !== 0 || !d.data || !d.data.url) throw new Error(d.message || ('code ' + d.code));
+    var u = String(d.data.url).replace(/^http:\/\//i, 'https://');
+    return {url: u, headers: {'User-Agent': LX_UA}, quality: {id: /\.flac/i.test(u) ? 'flac' : q, label: /\.flac/i.test(u) ? '无损 FLAC' : q + 'K'}};
+  }
+  function xunhuisi() {
+    var r = http.get('https://api.xunhuisi.store/API/QQMusic/Song.php?mid=' + encodeURIComponent(mid), {'User-Agent': LX_UA, Referer: 'https://api.xunhuisi.store/'}, {timeoutMs: 5000});
+    if (r.status !== 200) throw new Error('HTTP ' + r.status);
+    var d = JSON.parse(r.body);
+    if (Number(d.code) !== 200 || !d.music_url) throw new Error(d.msg || ('code ' + d.code));
+    return {url: d.music_url, headers: {'User-Agent': LX_UA}};
+  }
+  return lxPickAudio('QQ代理', [luoyue, xunhuisi], {id: q, label: q + 'K'});
+}
 // ---- platform wy: 网易云音乐 (from music-netease-ex.js) ----
 HUB.wy = (function (env) {
 // Bundled plugin from andyplayer, netease EX variant: same as netease.js but with a
@@ -34,7 +119,8 @@ function neApi(path,params,post){
 // Returns null on any failure (rate-limit / empty / non-200) so callers fall back.
 function neMirrorLossless(songId){
   try{
-    var url='https://music-api.gdstudio.xyz/api.php?types=url&source=netease&id='+encodeURIComponent(String(songId))+'&br=999';
+    // public GD Studio instance (same endpoint the LXMusic aggregate sources use; the bare api.php now demands xbridge params)
+    var url='https://music-api.gdstudio.xyz/api.php?use_xbridge3=true&loader_name=forest&need_sec_link=1&sec_link_scene=im&theme=light&types=url&source=netease&id='+encodeURIComponent(String(songId))+'&br=999';
     var response=http.get(url,GD_HEADERS);
     if(response.status!==200)return null;
     var value=JSON.parse(response.body);
@@ -44,6 +130,27 @@ function neMirrorLossless(songId){
     var isFlac=(dataUrl.toLowerCase().indexOf('.flac')>=0||br>=900);
     return {url:dataUrl,br:br,size:size,isFlac:isFlac};
   }catch(e){return null;}
+}
+// 网易云 LX-style fallback: outer mp3 (free songs, anonymous 128k) then the GD mirror. Used when the
+// official API gives no url / a short trial, so free tracks still play without a cookie.
+function lxWy(id, quality, song) {
+  var hMobile = {'User-Agent': LX_UA, Referer: 'https://music.163.com/'};
+  var q = quality === 'lossless' || quality === 'hires' ? 'lossless' : quality === 'high' || quality === '320k' ? '320k' : '128k';
+  function gd() {
+    var m = neMirrorLossless(id);
+    if (!m || !m.url) throw new Error('镜像无地址');
+    return {url: m.url, headers: {'User-Agent': 'Mozilla/5.0'}, quality: {id: 'lossless', label: '无损'}};
+  }
+  function outer() { // outer/url: 302 to the 128k mp3 for free songs, 302 to /404 (or HTML) for copyright / VIP ones
+    var u = 'https://music.163.com/song/media/outer/url?id=' + encodeURIComponent(id) + '.mp3';
+    var r = http.get(u, hMobile, {timeoutMs: 5000, followRedirects: false});
+    var loc = r.headers && (r.headers.location || r.headers.Location);
+    if (r.status >= 300 && r.status < 400 && loc && !/\/404(\?|$)|\/st\/download|\/m\/download/i.test(loc)) return {url: loc, headers: hMobile, quality: {id: '128k', label: '标准 128K'}};
+    if (r.status === 200 && /audio\/mpeg|octet-stream/i.test(String((r.headers && r.headers['content-type']) || ''))) return {url: u, headers: hMobile, quality: {id: '128k', label: '标准 128K'}};
+    throw new Error('无外链');
+  }
+  var list = q === '128k' ? [outer, gd] : [gd, outer];
+  return lxPickAudio('网易云代理', list, {id: q, label: q === '128k' ? '标准 128K' : q});
 }
 function neArtist(values){return (values||[]).map(function(a){return a.name||'';}).filter(function(a){return !!a;}).join('/')||'未知歌手';}
 function neAlbum(value,kind){return {id:kind+':'+value.id,title:value.name,artist:kind==='album'?neArtist(value.artists||(value.artist?[value.artist]:[])):(value.creator&&value.creator.nickname)||'',artwork:value.picUrl||value.coverImgUrl||'',description:value.description||'',count:Number(value.trackCount||value.size||0),extra:{kind:kind,id:String(value.id)}};}
@@ -116,8 +223,9 @@ var plugin={
   getQualities:function(){return NE_LEVELS;},
   // Spec v3 lines: two independent providers for the same song. Default (undefined lineId)
   // keeps the historical behaviour (GD mirror first when a lossless tier is requested).
-  getLines:function(){return [{id:'official',label:'网易官方'},{id:'mirror',label:'GD 音乐台 · 镜像'}];},
+  getLines:function(){return [{id:'official',label:'网易官方'},{id:'mirror',label:'GD 音乐台 · 镜像'},{id:'proxy',label:'第三方代理（VIP）'}];},
   getMediaSource:function(song,qualityId,lineId){
+    if(lineId==='proxy'){var px=lxWy(song.id,qualityId,song);px.line={id:'proxy',label:'第三方代理（VIP）'};px.kind='audio';px.preview=false;return px;}
     var useMirror=lineId==='mirror'; // explicit mirror; unknown/undefined -> default below
     if(lineId==null||lineId===''){ // default: mirror first for a lossless/hires (or unspecified) request
       useMirror=(qualityId==='lossless'||qualityId==='hires'||!qualityId);
@@ -328,6 +436,19 @@ var plugin={
   },
   getLyric:function(song){return kwLyric(song.id);}
 };
+// spec v3 lines: 官方 (car API) and 第三方代理 (public LX-style mirrors, plays many VIP tracks anonymously).
+plugin.getLines=function(){return [{id:'official',label:'酷我官方'},{id:'proxy',label:'第三方代理（VIP）'}];};
+(function(){
+  var raw=plugin.getMediaSource;if(typeof raw!=='function')return;
+  plugin.getMediaSource=function(song,qualityId,lineId){
+    if(lineId==='proxy'){var r=lxKw(song.id,qualityId,song);r.line={id:'proxy',label:'第三方代理（VIP）'};r.kind='audio';r.preview=false;return r;}
+    try{return raw.call(plugin,song,qualityId);}
+    catch(e){
+      try{var f=lxKw(song.id,qualityId,song);f.line={id:'proxy',label:'第三方代理（VIP）'};f.kind='audio';f.preview=false;return f;}
+      catch(e2){throw new Error(String(e.message||e)+'；'+String(e2.message||e2));}
+    }
+  };
+})();
 
 // ---- spec v2 (mmplayer-ex): normalise the getMediaSource result --------------------------------------
 // Fields the host reads: url, kind, audioUrl, headers, backupUrls (quality / mime are informational).
@@ -613,6 +734,19 @@ var plugin={
     return lines.join('\n');
   }
 };
+// spec v3 lines: 官方 (vkey API) and 第三方代理 (public LX-style mirrors, plays many VIP tracks anonymously).
+plugin.getLines=function(){return [{id:'official',label:'QQ音乐官方'},{id:'proxy',label:'第三方代理（VIP）'}];};
+(function(){
+  var raw=plugin.getMediaSource;if(typeof raw!=='function')return;
+  plugin.getMediaSource=function(song,qualityId,lineId){
+    if(lineId==='proxy'){var r=lxTx(song.id,qualityId,song);r.line={id:'proxy',label:'第三方代理（VIP）'};r.kind='audio';r.preview=false;return r;}
+    try{return raw.call(plugin,song,qualityId);}
+    catch(e){
+      try{var f=lxTx(song.id,qualityId,song);f.line={id:'proxy',label:'第三方代理（VIP）'};f.kind='audio';f.preview=false;return f;}
+      catch(e2){throw new Error(String(e.message||e)+'；'+String(e2.message||e2));}
+    }
+  };
+})();
 
 // ---- spec v2 (mmplayer-ex): normalise the getMediaSource result --------------------------------------
 // Fields the host reads: url, kind, audioUrl, headers, backupUrls (quality / mime are informational).
@@ -674,8 +808,8 @@ function hubMerge(lists) {
 }
 function hubSrcOf(sourceId, dflt) {return HUB[sourceId] ? String(sourceId) : dflt;}
 var plugin = {
-  id: 'mm.music.hub', name: '音乐聚合', version: '1.0.0', author: 'MMPlayerEx',
-  description: '常见音乐平台聚合（参考洛雪的音源列表）：网易云（含无损镜像）、酷我、酷狗、QQ音乐。在线页的“站点 / 平台”下拉选平台，也可选“聚合”同时搜索全部平台，按歌名 + 歌手去重后交错显示；歌曲 id 带平台前缀，播放器的“换源”会在其他平台按名字找同一首歌。推荐 / 榜单 / 专辑 / 歌单跟随所选平台（聚合时显示网易云的）。各平台的登录 Cookie 在设置里分别填写（可选，只转发到请求头，用于会员 / 高音质）。怪癖：全部是非官方第三方接口，随时可能失效；各平台音质档位不同，“音质”菜单按当前歌曲所属平台给出，选择按本插件统一记忆，不适用的档位会回落到该平台的最高可用。',
+  id: 'mm.music.hub', name: '音乐聚合', version: '1.1.0', author: 'MMPlayerEx',
+  description: '常见音乐平台聚合（参考洛雪的音源列表）：网易云（含无损镜像）、酷我、酷狗、QQ音乐。VIP / 无版权歌：网易云 / 酷我 / QQ 音乐另有“第三方代理（VIP）”线路（参考热门洛雪自定义源的公开接口，匿名播放；官方线路失败时也会自动回退到它），酷狗暂无代理。在线页的“站点 / 平台”下拉选平台，也可选“聚合”同时搜索全部平台，按歌名 + 歌手去重后交错显示；歌曲 id 带平台前缀，播放器的“换源”会在其他平台按名字找同一首歌。推荐 / 榜单 / 专辑 / 歌单跟随所选平台（聚合时显示网易云的）。各平台的登录 Cookie 在设置里分别填写（可选，只转发到请求头，用于会员 / 高音质）。怪癖：全部是非官方第三方接口，随时可能失效；各平台音质档位不同，“音质”菜单按当前歌曲所属平台给出，选择按本插件统一记忆，不适用的档位会回落到该平台的最高可用。',
   type: 'music',
   userVariables: [
     {key: 'cookie_wy', name: '网易云 Cookie（可选）', hint: 'MUSIC_U=...; __csrf=...', secret: true, multiline: true},

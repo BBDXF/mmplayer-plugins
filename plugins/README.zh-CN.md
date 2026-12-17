@@ -17,7 +17,7 @@
 | 文件 | 插件 id | 类型 | 功能 | 第三方服务 |
 |---|---|---|---|---|
 | `music-bilibili.js` | `mm.music.bilibili` | 音乐 | 搜索 / 推荐 / 播放 B 站视频音频；可选登录 Cookie 解锁收藏夹与合集 | 哔哩哔哩 |
-| `music-hub.js` | `mm.music.hub` | 音乐 | 音乐聚合（参考洛雪的音源列表）：网易云（含无损镜像）/ 酷我 / 酷狗 / QQ音乐 合并在一个插件里；在线页“站点 / 平台”下拉选平台，或选“聚合”同时搜索全部平台（交错合并、去重）；各平台可选 Cookie；播放器“换源”可在其他平台找同一首歌 | MMPlayerEx |
+| `music-hub.js` | `mm.music.hub` | 音乐 | 音乐聚合（参考洛雪的音源列表）：网易云（含无损镜像）/ 酷我 / 酷狗 / QQ音乐 合并在一个插件里；在线页“站点 / 平台”下拉选平台，或选“聚合”同时搜索全部平台（交错合并、去重）；各平台可选 Cookie；播放器“换源”可在其他平台找同一首歌。线路（地球按钮）：网易云 / 酷我 / QQ 音乐多一条“第三方代理（VIP）”线路，走热门洛雪自定义源的公开接口，匿名播放 VIP / 无版权歌（官方线路失败也会自动回退），酷狗暂无代理；公开接口随时可能失效 | MMPlayerEx + 洛雪自定义源公开接口 |
 | `music-fnos.js` | `mm.music.fnos` | 音乐 | 飞牛 fnOS 自建音乐库：搜索 / 浏览 NAS 本地曲库并直出服务器原始文件（不转码，多为无损 FLAC/DSF），歌词来自服务器；需填服务器地址 + 用户名 + 密码；无匿名模式 | fnOS 飞牛音乐（自建） |
 | `music-invidious.js` | `mm.music.invidious` | 音乐 | 经 Invidious 公共实例播放 YouTube 音频（4 个硬编码实例，失效自动换）；Piped 兜底；设置可配自定义实例（优先尝试）；无 Cookie、无歌词 | Invidious 实例（+ Piped 兜底） |
 | `music-navidrome.js` | `mm.music.navidrome` | 音乐 | 自建 Navidrome / Subsonic 服务器：搜索、播放服务器原始文件不转码、歌词来自服务器；需填服务器地址 + 用户名 + 密码 | Navidrome（自建） |
