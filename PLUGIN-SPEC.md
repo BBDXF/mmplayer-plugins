@@ -114,7 +114,17 @@ getMediaSource: function (item, qualityId, lineId) {
 旧宿主从不传 `lineId`，**默认路径必须独立可用**——播放不得依赖线路信息。
 
 **宿主失败顺序**：当前线路的 `backupUrls` → `getLines` 的下一条线路（宿主带该 `lineId` 再次调用 `getMediaSource`）
-→（未来：其他插件，不在本次变更内）。已把其他线路地址塞进 `backupUrls` 的插件可以保留（帮助旧宿主）。
+→ 用户手动“换源”（见下）。已把其他线路地址塞进 `backupUrls` 的插件可以保留（帮助旧宿主）。
+
+**换源（音乐 / 视频 / 直播通用，宿主功能）**：“线路”是同一条目的取流路径；“换源”是用**名字**去别处找同名条目，不使用 id。
+宿主用条目的标题（可由条目顶层可选字段 `query` 覆盖，如 CMS 的分集条目用影片名；音乐再加歌手）调用同类型插件的
+`search(keyword, page, type, sourceId)`，按标题 / 歌手 / 时长打分，每个来源列出最匹配的一条，用户选定后仅替换这一次播放。
+
+- `search` 的第 4 个参数 `sourceId`（可选）：只在该插件内的这个来源中搜索；不识别它的插件忽略即可。
+- **`getSources()`**（可选函数）：返回 `[{id, label}]`，表示插件内部的多个来源（CMS 的各站点、直播的各列表、LX 的各平台）。
+  宿主对每个来源分别搜索；没有该函数的插件视为单一来源，且只在“别的插件”中被搜索。
+- 条目可带顶层可选字段 `query`（string）：换源时用来搜索的文本，缺省为 `title`。
+- 无新清单字段；旧宿主忽略这些函数 / 参数。
 
 **`mirrors` 约定**：key 为 `mirrors` 的 `userVariables` 项（纯多行文本，每行一个 base URL / 实例地址，按顺序尝试；
 在内置地址之前还是之后由插件自行说明）。纯文本，所以旧宿主把它当普通设置字段显示。
@@ -133,6 +143,7 @@ getMediaSource: function (item, qualityId, lineId) {
 |---|---|
 | `type:'video'` 插件加载、管理、在“在线”页的视频分类中推荐 / 搜索 / 合集 | 已支持 |
 | `getLines` 线路按钮、`getMediaSource` 的 `lineId` | 已支持（按函数存在性检测，无新清单字段；不实现 `getLines` 的插件不显示线路按钮） |
+| 换源（`getSources`、`search` 的 `sourceId`、条目 `query`） | 已支持（右键菜单 / 播放栏“换源”，只换本次播放） |
 | `getMediaSource` 的 `kind:'video'` / `audioUrl` 播放 | 规划中（本规范先行，插件可按此编写） |
 | `login` 网页登录取 Cookie | 暂不支持，请手动把 Cookie 粘贴到插件设置 |
 
