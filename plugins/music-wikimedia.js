@@ -43,7 +43,7 @@ function wmSong(page){
     extra:{url:url,mime:mime,ext:ext,license:license,page:'https://commons.wikimedia.org/?curid='+String(page.pageid||'')}};
 }
 var plugin={
-  id:'mm.music.wikimedia',name:'Wikimedia Commons',version:'1.0.0',author:'andyplayer',description:'维基共享资源源：公有领域 / CC 授权音频，含 FLAC/OGG 原文件，全部直链。按“filetype:audio 关键词”检索音频文件，无在线推荐/分类。匿名全可用，无 Cookie。许可逐文件不同，播放/下载请遵守对应许可。怪癖：英文标题为主，中文检索需用对应外文关键词。',type:'music',searchTypes:['song'],
+  id:'mm.music.wikimedia',name:'Wikimedia Commons',version:'1.1.0',author:'andyplayer',description:'维基共享资源源：公有领域 / CC 授权音频，含 FLAC/OGG 原文件，全部直链。按“filetype:audio 关键词”检索音频文件，无在线推荐/分类。匿名全可用，无 Cookie。许可逐文件不同，播放/下载请遵守对应许可。怪癖：英文标题为主，中文检索需用对应外文关键词。',type:'music',searchTypes:['song'],
   search:function(keyword,page){
     var limit=30,offset=(Math.max(1,Number(page)||1)-1)*limit;
     var kw=String(keyword||'').trim();if(!kw)return {items:[],hasMore:false};
@@ -73,3 +73,22 @@ var plugin={
     return {url:url,headers:{'User-Agent':'mmplayer/1.0'},quality:{id:ext,label:label},mime:mime,preview:false};
   }
 };
+
+// ---- spec v2 (mmplayer-ex): normalise the getMediaSource result --------------------------------------
+// Fields the host reads: url, kind, audioUrl, headers, backupUrls (quality / mime are informational).
+// This plugin only returns audio, so kind is 'audio' and no audioUrl is used.
+(function () {
+  var raw = plugin.getMediaSource;
+  if (typeof raw !== 'function') return;
+  plugin.getMediaSource = function (song, qualityId) {
+    var r = raw.call(plugin, song, qualityId);
+    if (!r || typeof r !== 'object') return r;
+    if (!r.kind) r.kind = 'audio';
+    if (!r.quality) r.quality = {id: 'default', label: '默认'};
+    if (!r.mime) {
+      var ext = String(r.url || '').split('?')[0].split('.').pop().toLowerCase();
+      r.mime = ext === 'flac' ? 'audio/flac' : ext === 'ogg' || ext === 'oga' ? 'audio/ogg' : ext === 'm4a' || ext === 'mp4' || ext === 'm4s' ? 'audio/mp4' : ext === 'wav' ? 'audio/wav' : ext === 'webm' ? 'audio/webm' : ext === 'aac' ? 'audio/aac' : 'audio/mpeg';
+    }
+    return r;
+  };
+})();

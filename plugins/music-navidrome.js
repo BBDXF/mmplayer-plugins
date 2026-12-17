@@ -64,7 +64,7 @@ function ndLyricsText(lyrics){
 }
 var ND_MIME={mp3:'audio/mpeg',flac:'audio/flac',ogg:'audio/ogg',oga:'audio/ogg',opus:'audio/ogg',m4a:'audio/mp4',aac:'audio/aac',wav:'audio/wav',wma:'audio/x-ms-wma',ape:'audio/x-ape',mpc:'audio/x-musepack',alac:'audio/mp4',aiff:'audio/aiff',dsf:'audio/x-dsf',wv:'audio/x-wavpack'};
 var plugin={
-  id:'mm.music.navidrome',name:'Navidrome',version:'1.0.0',author:'AndyPlayer',description:'自建 Navidrome / Subsonic 服务器源：搜索歌曲、经 stream.view 播服务器原始文件（不转码）、歌词来自服务器（getLyricsBySongId / getLyrics）。必填三项配置（插件设置表单）：serverUrl（服务器地址，如 http://127.0.0.1:4533）、username、password（Subsonic 账号），保存时自动 ping 检查连接。无匿名模式——不配置会报“未配置服务器地址”。怪癖：播放 URL 带 token 鉴权参数由 mpv 直连；兼容 Navidrome ≥0.65 的客户端 id 要求。',type:'music',searchTypes:['song'],
+  id:'mm.music.navidrome',name:'Navidrome',version:'1.1.0',author:'AndyPlayer',description:'自建 Navidrome / Subsonic 服务器源：搜索歌曲、经 stream.view 播服务器原始文件（不转码）、歌词来自服务器（getLyricsBySongId / getLyrics）。必填三项配置（插件设置表单）：serverUrl（服务器地址，如 http://127.0.0.1:4533）、username、password（Subsonic 账号），保存时自动 ping 检查连接。无匿名模式——不配置会报“未配置服务器地址”。怪癖：播放 URL 带 token 鉴权参数由 mpv 直连；兼容 Navidrome ≥0.65 的客户端 id 要求。',type:'music',searchTypes:['song'],
   userVariables:[
     {key:'serverUrl',name:'服务器地址',hint:'Navidrome / Subsonic 地址，如 http://127.0.0.1:4533（必填）'},
     {key:'username',name:'用户名',hint:'Subsonic 用户名（必填）'},
@@ -103,3 +103,22 @@ var plugin={
     return text||null;
   }
 };
+
+// ---- spec v2 (mmplayer-ex): normalise the getMediaSource result --------------------------------------
+// Fields the host reads: url, kind, audioUrl, headers, backupUrls (quality / mime are informational).
+// This plugin only returns audio, so kind is 'audio' and no audioUrl is used.
+(function () {
+  var raw = plugin.getMediaSource;
+  if (typeof raw !== 'function') return;
+  plugin.getMediaSource = function (song, qualityId) {
+    var r = raw.call(plugin, song, qualityId);
+    if (!r || typeof r !== 'object') return r;
+    if (!r.kind) r.kind = 'audio';
+    if (!r.quality) r.quality = {id: 'default', label: '默认'};
+    if (!r.mime) {
+      var ext = String(r.url || '').split('?')[0].split('.').pop().toLowerCase();
+      r.mime = ext === 'flac' ? 'audio/flac' : ext === 'ogg' || ext === 'oga' ? 'audio/ogg' : ext === 'm4a' || ext === 'mp4' || ext === 'm4s' ? 'audio/mp4' : ext === 'wav' ? 'audio/wav' : ext === 'webm' ? 'audio/webm' : ext === 'aac' ? 'audio/aac' : 'audio/mpeg';
+    }
+    return r;
+  };
+})();

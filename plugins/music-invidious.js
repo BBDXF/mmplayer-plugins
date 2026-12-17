@@ -83,7 +83,7 @@ function ivPiped(id, start) {
     mime:'audio/webm', backupUrls:[], duration:(Number(data.duration)||0)*1000};
 }
 var plugin = {
-  id:'mm.music.invidious', name:'Invidious', version:'1.0.0', author:'AndyPlayer',description:'经 Invidious 公共实例播放 YouTube 音频流：关键词搜索视频、取纯音频流（opus 优先，其次 m4a），无纯音频流时退回混合视频音频或 Piped 接口兜底。无配置、无 Cookie；实例硬编码在插件里（4 个），失效时自动换下一个并记住最健康的一个。匿名全可用。怪癖：个别视频/CDN 组合会 403，换一个搜索结果通常可解；无歌词（歌词插件负责）；直播中视频被过滤。', type:'music',
+  id:'mm.music.invidious', name:'Invidious', version:'1.1.0', author:'AndyPlayer',description:'经 Invidious 公共实例播放 YouTube 音频流：关键词搜索视频、取纯音频流（opus 优先，其次 m4a），无纯音频流时退回混合视频音频或 Piped 接口兜底。无配置、无 Cookie；实例硬编码在插件里（4 个），失效时自动换下一个并记住最健康的一个。匿名全可用。怪癖：个别视频/CDN 组合会 403，换一个搜索结果通常可解；无歌词（歌词插件负责）；直播中视频被过滤。', type:'music',
   search:function (keyword, page) {
     var p = Math.max(1, Number(page)||1), start = Date.now();
     var res = ivGet('/api/v1/search?q=' + encodeURIComponent(String(keyword||'')) + '&type=video&limit=20&page=' + p, start);
@@ -117,3 +117,22 @@ var plugin = {
     throw new Error('该视频没有可播放的音频流');
   }
 };
+
+// ---- spec v2 (mmplayer-ex): normalise the getMediaSource result --------------------------------------
+// Fields the host reads: url, kind, audioUrl, headers, backupUrls (quality / mime are informational).
+// This plugin only returns audio, so kind is 'audio' and no audioUrl is used.
+(function () {
+  var raw = plugin.getMediaSource;
+  if (typeof raw !== 'function') return;
+  plugin.getMediaSource = function (song, qualityId) {
+    var r = raw.call(plugin, song, qualityId);
+    if (!r || typeof r !== 'object') return r;
+    if (!r.kind) r.kind = 'audio';
+    if (!r.quality) r.quality = {id: 'default', label: '默认'};
+    if (!r.mime) {
+      var ext = String(r.url || '').split('?')[0].split('.').pop().toLowerCase();
+      r.mime = ext === 'flac' ? 'audio/flac' : ext === 'ogg' || ext === 'oga' ? 'audio/ogg' : ext === 'm4a' || ext === 'mp4' || ext === 'm4s' ? 'audio/mp4' : ext === 'wav' ? 'audio/wav' : ext === 'webm' ? 'audio/webm' : ext === 'aac' ? 'audio/aac' : 'audio/mpeg';
+    }
+    return r;
+  };
+})();

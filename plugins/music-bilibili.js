@@ -201,7 +201,7 @@ function biliMime(item) {
   return 'audio/mp4';
 }
 var plugin = {
-  id:'mm.music.bilibili',name:'哔哩哔哩',version:'1.2.0',author:'AndyPlayer（参考 AprDeci/bili-music）',description:'哔哩哔哩视频音频源：把搜到的视频按音频流播放当音乐用，另支持解析 BV 号、UP 主合集与收藏夹链接。无必填配置；可选在插件设置粘贴登录 Cookie（SESSDATA=...; bili_jct=...; DedeUserID=...，浏览器登录后从 F12 网络请求头复制，也可用内置 webview 登录），解锁“我的收藏夹”“我的合集”分类与账号信息。匿名不配置时搜索、音乐排行、热门均可用。怪癖：只播音频流、无歌词；音质随视频而定（64K 至 Hi-Res 无损），个别视频需大会员；链接解析不支持 b23 短链。',type:'music',
+  id:'mm.music.bilibili',name:'哔哩哔哩',version:'1.3.0',author:'AndyPlayer（参考 AprDeci/bili-music）',description:'哔哩哔哩视频音频源：把搜到的视频按音频流播放当音乐用，另支持解析 BV 号、UP 主合集与收藏夹链接。无必填配置；可选在插件设置粘贴登录 Cookie（SESSDATA=...; bili_jct=...; DedeUserID=...，浏览器登录后从 F12 网络请求头复制，也可用内置 webview 登录），解锁“我的收藏夹”“我的合集”分类与账号信息。匿名不配置时搜索、音乐排行、热门均可用。怪癖：只播音频流、无歌词；音质随视频而定（64K 至 Hi-Res 无损），个别视频需大会员；链接解析不支持 b23 短链。',type:'music',
   userVariables:[{key:'cookie',name:'登录 Cookie',hint:'SESSDATA=...; bili_jct=...; DedeUserID=...',secret:true,multiline:true}],
   login:{type:'webview',url:'https://passport.bilibili.com/login',cookieDomains:['bilibili.com']},
   onConfigChanged:function(){biliAccountCache=null;storage.set('wbi',null);},
@@ -268,3 +268,22 @@ var plugin = {
     throw new Error('视频没有可播放音频；可能需要登录/大会员或已失效');
   }
 };
+
+// ---- spec v2 (mmplayer-ex): normalise the getMediaSource result --------------------------------------
+// Fields the host reads: url, kind, audioUrl, headers, backupUrls (quality / mime are informational).
+// This plugin only returns audio, so kind is 'audio' and no audioUrl is used.
+(function () {
+  var raw = plugin.getMediaSource;
+  if (typeof raw !== 'function') return;
+  plugin.getMediaSource = function (song, qualityId) {
+    var r = raw.call(plugin, song, qualityId);
+    if (!r || typeof r !== 'object') return r;
+    if (!r.kind) r.kind = 'audio';
+    if (!r.quality) r.quality = {id: 'default', label: '默认'};
+    if (!r.mime) {
+      var ext = String(r.url || '').split('?')[0].split('.').pop().toLowerCase();
+      r.mime = ext === 'flac' ? 'audio/flac' : ext === 'ogg' || ext === 'oga' ? 'audio/ogg' : ext === 'm4a' || ext === 'mp4' || ext === 'm4s' ? 'audio/mp4' : ext === 'wav' ? 'audio/wav' : ext === 'webm' ? 'audio/webm' : ext === 'aac' ? 'audio/aac' : 'audio/mpeg';
+    }
+    return r;
+  };
+})();

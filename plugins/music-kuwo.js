@@ -116,7 +116,7 @@ function kwBangSong(dm){
   return {id:id,title:name,artist:artist,album:lyricTools.entities(dm.album||''),artwork:'',duration:Number(dm.song_duration||dm.duration||0)*1000,extra:{pay:dm.pay||''}};
 }
 var plugin={
-  id:'mm.music.kuwo',name:'酷我音乐',version:'1.2.0',author:'AndyPlayer',description:'酷我音乐源：歌曲搜索，经车机接口按音质取链（无损 FLAC/320K/192K OGG/128K），歌词内置；推荐为榜单（官方/特色/场景/语言/全球排行榜），免登录免加密。可选 Cookie：在插件设置粘贴即可，可留空，仅转发到请求头。匿名不配置时一般能拿 128K–320K 完整播放（nmobi 车机接口），取链失败时降级 antiserver 128K。怪癖：周杰伦主专辑部分歌曲匿名只返回约 11 秒提示音，插件识别时长≤15 秒后报可读错误而不播提示音；无版权或需 VIP 的曲原样报错。',type:'music',
+  id:'mm.music.kuwo',name:'酷我音乐',version:'1.3.0',author:'AndyPlayer',description:'酷我音乐源：歌曲搜索，经车机接口按音质取链（无损 FLAC/320K/192K OGG/128K），歌词内置；推荐为榜单（官方/特色/场景/语言/全球排行榜），免登录免加密。可选 Cookie：在插件设置粘贴即可，可留空，仅转发到请求头。匿名不配置时一般能拿 128K–320K 完整播放（nmobi 车机接口），取链失败时降级 antiserver 128K。怪癖：周杰伦主专辑部分歌曲匿名只返回约 11 秒提示音，插件识别时长≤15 秒后报可读错误而不播提示音；无版权或需 VIP 的曲原样报错。',type:'music',
   userVariables:[{key:'cookie',name:'登录 Cookie（可选）',hint:'可留空；仅转发到请求头',secret:true,multiline:true}],
   search:function(keyword,page){
     var p=Math.max(1,Number(page)||1),body=kwGet('https://search.kuwo.cn/r.s?client=kt&all='+encodeURIComponent(keyword)+'&pn='+(p-1)+'&rn=20&vipver=1&newver=1&ft=music&cluster=0&strategy=2012&encoding=utf8&rformat=json&mobi=1','酷我搜索'),data;
@@ -163,3 +163,22 @@ var plugin={
   },
   getLyric:function(song){return kwLyric(song.id);}
 };
+
+// ---- spec v2 (mmplayer-ex): normalise the getMediaSource result --------------------------------------
+// Fields the host reads: url, kind, audioUrl, headers, backupUrls (quality / mime are informational).
+// This plugin only returns audio, so kind is 'audio' and no audioUrl is used.
+(function () {
+  var raw = plugin.getMediaSource;
+  if (typeof raw !== 'function') return;
+  plugin.getMediaSource = function (song, qualityId) {
+    var r = raw.call(plugin, song, qualityId);
+    if (!r || typeof r !== 'object') return r;
+    if (!r.kind) r.kind = 'audio';
+    if (!r.quality) r.quality = {id: 'default', label: '默认'};
+    if (!r.mime) {
+      var ext = String(r.url || '').split('?')[0].split('.').pop().toLowerCase();
+      r.mime = ext === 'flac' ? 'audio/flac' : ext === 'ogg' || ext === 'oga' ? 'audio/ogg' : ext === 'm4a' || ext === 'mp4' || ext === 'm4s' ? 'audio/mp4' : ext === 'wav' ? 'audio/wav' : ext === 'webm' ? 'audio/webm' : ext === 'aac' ? 'audio/aac' : 'audio/mpeg';
+    }
+    return r;
+  };
+})();

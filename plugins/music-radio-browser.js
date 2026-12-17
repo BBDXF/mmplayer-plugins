@@ -55,7 +55,7 @@ function rbList(params){
   return {items:items,hasMore:rows.length>=RB_LIMIT};
 }
 var plugin={
-  id:'mm.music.radio-browser',name:'Radio Browser',version:'1.1.0',author:'AndyPlayer',description:'radio-browser.info 国际电台目录：推荐（按点击量热门台）+ 标签 / 国家分类浏览 + 按台名搜索（中英文均可），返回直播流。无配置、无 Cookie，匿名全可用；de1/fi1 等镜像自动故障转移，播放前会刷新最新可用地址并带备用地址。限制：直播流无试听/完整之分；视频类流（h264/hevc）被过滤；目录为社区维护，单个电台质量参差。',type:'music',searchTypes:['song'],
+  id:'mm.music.radio-browser',name:'Radio Browser',version:'1.2.0',author:'AndyPlayer',description:'radio-browser.info 国际电台目录：推荐（按点击量热门台）+ 标签 / 国家分类浏览 + 按台名搜索（中英文均可），返回直播流。无配置、无 Cookie，匿名全可用；de1/fi1 等镜像自动故障转移，播放前会刷新最新可用地址并带备用地址。限制：直播流无试听/完整之分；视频类流（h264/hevc）被过滤；目录为社区维护，单个电台质量参差。',type:'music',searchTypes:['song'],
   getRecommendCategories:function(){
     // 两组分类独立抓取：一组失败只少一组，两组都失败返回 []（宿主隐藏分类，推荐仍可用）。
     var groups=[];
@@ -115,3 +115,22 @@ var plugin={
     return {url:pick.url,headers:{'User-Agent':RB_UA},quality:{id:'radio',label:'电台'},backupUrls:backups.slice(0,8),mime:rbMime(pick.url,codec)};
   }
 };
+
+// ---- spec v2 (mmplayer-ex): normalise the getMediaSource result --------------------------------------
+// Fields the host reads: url, kind, audioUrl, headers, backupUrls (quality / mime are informational).
+// This plugin only returns audio, so kind is 'audio' and no audioUrl is used.
+(function () {
+  var raw = plugin.getMediaSource;
+  if (typeof raw !== 'function') return;
+  plugin.getMediaSource = function (song, qualityId) {
+    var r = raw.call(plugin, song, qualityId);
+    if (!r || typeof r !== 'object') return r;
+    if (!r.kind) r.kind = 'audio';
+    if (!r.quality) r.quality = {id: 'default', label: '默认'};
+    if (!r.mime) {
+      var ext = String(r.url || '').split('?')[0].split('.').pop().toLowerCase();
+      r.mime = ext === 'flac' ? 'audio/flac' : ext === 'ogg' || ext === 'oga' ? 'audio/ogg' : ext === 'm4a' || ext === 'mp4' || ext === 'm4s' ? 'audio/mp4' : ext === 'wav' ? 'audio/wav' : ext === 'webm' ? 'audio/webm' : ext === 'aac' ? 'audio/aac' : 'audio/mpeg';
+    }
+    return r;
+  };
+})();

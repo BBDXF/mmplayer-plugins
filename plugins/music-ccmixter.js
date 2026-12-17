@@ -36,7 +36,7 @@ function ccSong(item){
     duration:(Number(files[0].duration)||0)*1000,extra:{files:files,page:item.file_page_url||''}};
 }
 var plugin={
-  id:'mm.music.ccmixter',name:'ccMixter',version:'1.0.0',author:'andyplayer',description:'ccMixter 源：CC 授权混音/采样/实验音频，搜索即结果（无在线推荐/分类接口）。很多曲目带 FLAC 直链，其余多为 MP3 320K；许可逐首不同，播放/下载请遵守对应许可条款。匿名全可用，无 Cookie。怪癖：官方查询接口不稳定，随时可能失效。',type:'music',searchTypes:['song'],
+  id:'mm.music.ccmixter',name:'ccMixter',version:'1.1.0',author:'andyplayer',description:'ccMixter 源：CC 授权混音/采样/实验音频，搜索即结果（无在线推荐/分类接口）。很多曲目带 FLAC 直链，其余多为 MP3 320K；许可逐首不同，播放/下载请遵守对应许可条款。匿名全可用，无 Cookie。怪癖：官方查询接口不稳定，随时可能失效。',type:'music',searchTypes:['song'],
   search:function(keyword,page){
     var limit=30,offset=(Math.max(1,Number(page)||1)-1)*limit;
     var payload=ccGetJson({f:'json',search:String(keyword||''),limit:limit+1,offset:offset});
@@ -62,3 +62,22 @@ var plugin={
       quality:{id:isFlac?'flac':'mp3',label:isFlac?'无损 FLAC':'MP3 320K'},mime:isFlac?'audio/flac':'audio/mpeg',preview:false};
   }
 };
+
+// ---- spec v2 (mmplayer-ex): normalise the getMediaSource result --------------------------------------
+// Fields the host reads: url, kind, audioUrl, headers, backupUrls (quality / mime are informational).
+// This plugin only returns audio, so kind is 'audio' and no audioUrl is used.
+(function () {
+  var raw = plugin.getMediaSource;
+  if (typeof raw !== 'function') return;
+  plugin.getMediaSource = function (song, qualityId) {
+    var r = raw.call(plugin, song, qualityId);
+    if (!r || typeof r !== 'object') return r;
+    if (!r.kind) r.kind = 'audio';
+    if (!r.quality) r.quality = {id: 'default', label: '默认'};
+    if (!r.mime) {
+      var ext = String(r.url || '').split('?')[0].split('.').pop().toLowerCase();
+      r.mime = ext === 'flac' ? 'audio/flac' : ext === 'ogg' || ext === 'oga' ? 'audio/ogg' : ext === 'm4a' || ext === 'mp4' || ext === 'm4s' ? 'audio/mp4' : ext === 'wav' ? 'audio/wav' : ext === 'webm' ? 'audio/webm' : ext === 'aac' ? 'audio/aac' : 'audio/mpeg';
+    }
+    return r;
+  };
+})();

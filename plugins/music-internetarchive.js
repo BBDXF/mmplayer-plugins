@@ -66,7 +66,7 @@ function iaEscapeLucene(kw){
   return out||'music';
 }
 var plugin={
-  id:'mm.music.internetarchive',name:'Internet Archive',version:'1.0.0',author:'andyplayer',description:'互联网档案馆源：公有版权 / 独立厂牌 / 现场录音，常有 FLAC 原文件，全部公开直链。按“标题含关键词的音频条目”检索，再把条目文件清单展开成单曲。需能访问 archive.org；匿名全可用。无在线推荐/分类。怪癖：条目级检索，一个条目可能是一整场演唱会；搜索结果标题多为英文。',type:'music',searchTypes:['song'],
+  id:'mm.music.internetarchive',name:'Internet Archive',version:'1.1.0',author:'andyplayer',description:'互联网档案馆源：公有版权 / 独立厂牌 / 现场录音，常有 FLAC 原文件，全部公开直链。按“标题含关键词的音频条目”检索，再把条目文件清单展开成单曲。需能访问 archive.org；匿名全可用。无在线推荐/分类。怪癖：条目级检索，一个条目可能是一整场演唱会；搜索结果标题多为英文。',type:'music',searchTypes:['song'],
   search:function(keyword,page){
     var kw=iaEscapeLucene(keyword);var limit=20,offset=(Math.max(1,Number(page)||1)-1)*limit;
     var query='title:('+kw+') AND mediatype:(audio) AND collection:(netlabels OR audio_music OR 78rpm OR etree OR opensource_audio)';
@@ -99,3 +99,22 @@ var plugin={
     return {url:url,headers:{'User-Agent':'mmplayer/1.0'},quality:{id:isFlac?'flac':'mp3',label:isFlac?'无损':ext==='ogg'?'OGG':'MP3'},mime:mime,preview:false};
   }
 };
+
+// ---- spec v2 (mmplayer-ex): normalise the getMediaSource result --------------------------------------
+// Fields the host reads: url, kind, audioUrl, headers, backupUrls (quality / mime are informational).
+// This plugin only returns audio, so kind is 'audio' and no audioUrl is used.
+(function () {
+  var raw = plugin.getMediaSource;
+  if (typeof raw !== 'function') return;
+  plugin.getMediaSource = function (song, qualityId) {
+    var r = raw.call(plugin, song, qualityId);
+    if (!r || typeof r !== 'object') return r;
+    if (!r.kind) r.kind = 'audio';
+    if (!r.quality) r.quality = {id: 'default', label: '默认'};
+    if (!r.mime) {
+      var ext = String(r.url || '').split('?')[0].split('.').pop().toLowerCase();
+      r.mime = ext === 'flac' ? 'audio/flac' : ext === 'ogg' || ext === 'oga' ? 'audio/ogg' : ext === 'm4a' || ext === 'mp4' || ext === 'm4s' ? 'audio/mp4' : ext === 'wav' ? 'audio/wav' : ext === 'webm' ? 'audio/webm' : ext === 'aac' ? 'audio/aac' : 'audio/mpeg';
+    }
+    return r;
+  };
+})();

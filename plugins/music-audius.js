@@ -86,7 +86,7 @@ function audLrcFromLib(song){
 // 逐个在 trending+genre 上验证有结果后硬编码（确定性，分类页打开零额外请求）。
 var AUD_GENRES=['Electronic','Hip-Hop/Rap','House','Pop','Rock','Dubstep','Ambient','Jazz','Tech House','Latin','Lo-Fi','Trap','Experimental','R&B/Soul','Deep House','Alternative','Folk','World','Drum & Bass','Techno'];
 var plugin={
-  id:'mm.music.audius',name:'Audius',version:'1.1.0',author:'mmplayer',description:'Audius 去中心化音乐平台源（欧美独立/电子为主）：推荐（trending 热门曲目）+ 流派分类浏览 + 歌曲搜索，免费曲目即完整 MP3 320K，无试听/完整之分。可选 apiKey：仅个别受限曲目（403）需要，匿名播全部免费曲目时留空；歌词先试 Audius 未文档化 lrc 接口，落空再按歌名+歌手到 LRCLIB 匹配，可能查无。匿名全可用。怪癖：第三方公共接口不太稳定，随时可能整体失效；搜索结果无总数，靠页大小判断还有没有更多。',type:'music',searchTypes:['song'],
+  id:'mm.music.audius',name:'Audius',version:'1.2.0',author:'mmplayer',description:'Audius 去中心化音乐平台源（欧美独立/电子为主）：推荐（trending 热门曲目）+ 流派分类浏览 + 歌曲搜索，免费曲目即完整 MP3 320K，无试听/完整之分。可选 apiKey：仅个别受限曲目（403）需要，匿名播全部免费曲目时留空；歌词先试 Audius 未文档化 lrc 接口，落空再按歌名+歌手到 LRCLIB 匹配，可能查无。匿名全可用。怪癖：第三方公共接口不太稳定，随时可能整体失效；搜索结果无总数，靠页大小判断还有没有更多。',type:'music',searchTypes:['song'],
   userVariables:[{key:'apiKey',name:'API Key（可选）',hint:'仅个别受限曲目需要；匿名播放全部免费曲目时留空',secret:true}],
   getRecommendCategories:function(){
     try{
@@ -139,3 +139,22 @@ var plugin={
     return audLrcFromLib(song);
   }
 };
+
+// ---- spec v2 (mmplayer-ex): normalise the getMediaSource result --------------------------------------
+// Fields the host reads: url, kind, audioUrl, headers, backupUrls (quality / mime are informational).
+// This plugin only returns audio, so kind is 'audio' and no audioUrl is used.
+(function () {
+  var raw = plugin.getMediaSource;
+  if (typeof raw !== 'function') return;
+  plugin.getMediaSource = function (song, qualityId) {
+    var r = raw.call(plugin, song, qualityId);
+    if (!r || typeof r !== 'object') return r;
+    if (!r.kind) r.kind = 'audio';
+    if (!r.quality) r.quality = {id: 'default', label: '默认'};
+    if (!r.mime) {
+      var ext = String(r.url || '').split('?')[0].split('.').pop().toLowerCase();
+      r.mime = ext === 'flac' ? 'audio/flac' : ext === 'ogg' || ext === 'oga' ? 'audio/ogg' : ext === 'm4a' || ext === 'mp4' || ext === 'm4s' ? 'audio/mp4' : ext === 'wav' ? 'audio/wav' : ext === 'webm' ? 'audio/webm' : ext === 'aac' ? 'audio/aac' : 'audio/mpeg';
+    }
+    return r;
+  };
+})();

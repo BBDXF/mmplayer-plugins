@@ -7,8 +7,9 @@
 
 | 插件 | id | 类型 | 说明 |
 |---|---|---|---|
-| `music-*.js` | `mm.music.*` | music | 继承自 MMPlayer 的音乐插件（22 个，含 `music-bilibili.js`） |
+| `music-*.js` | `mm.music.*` | music | 继承自 MMPlayer 的音乐插件（18 个，含 `music-bilibili.js`） |
 | `lyrics-*.js`、`lrclib.js` | `mm.lyrics.*` | lyrics | 歌词源（4 个） |
+| `examples/demo-*.js` | `example.*` | music / video / lyrics | 三类插件的完整注释 demo（默认停用，不属于发布插件） |
 | `video-bilibili.js` | `mm.video.bilibili` | video | 哔哩哔哩视频：热门 / 分区排行 / 搜索 / BV·合集·收藏夹链接；DASH 画面流 + 音频流 |
 
 逐个插件的功能与第三方服务见 [`plugins/README.zh-CN.md`](plugins/README.zh-CN.md)。
@@ -109,7 +110,8 @@ getMediaSource: function (item, qualityId) {
 2. 只有一条混合流（含音视频的 mp4 / hls）时只给 `url`，不要给 `audioUrl`。
 3. 编码优先级建议：AVC (H.264) > HEVC > AV1（兼容性最好，任何 mpv 构建都能解码）。
 4. 地址会过期：宿主**每次播放**都重新调用，不缓存；插件不要假设地址能存档。
-5. 不要返回受 DRM 保护或需要浏览器环境才能播放的流；取不到流请抛出带原因的 Error（如 `需要登录 / 大会员 / 地区受限`）。
+5. `headers` 对 `url` 与 `audioUrl` 两路**共用同一套**；两路流需要不同请求头的源，目前规范不支持（拿不到的一路会 403）。
+6. 不要返回受 DRM 保护或需要浏览器环境才能播放的流；取不到流请抛出带原因的 Error（如 `需要登录 / 大会员 / 地区受限`）。
 
 ## 6. 视频插件在宿主里的行为
 
@@ -135,6 +137,37 @@ getMediaSource: function (item, qualityId) {
 - [ ] 无必填配置时匿名也能搜索 / 推荐；需要登录的功能给出明确提示
 - [ ] 错误信息可读，限流 / 风控时不要无限重试
 - [ ] 文件头加免责声明：使用第三方非官方接口，可能随时失效
+
+## 9. 本次同步（规范 v2 对现有插件的影响）
+
+- **18 个 music 插件**：`getMediaSource` 统一补齐 `kind`（`'audio'`）、`quality`、`mime`——插件原本已返回的字段一律保留，缺的由文件末尾一小段包装代码补上（`mime` 缺省时按 URL 扩展名推断）；版本号各 +0.1.0。音频插件不使用 `audioUrl`。
+- **4 个 lyrics 插件**：接口（`searchLyrics` / `getLyricById`）与 v2 一致，无需改动。
+- **`video-bilibili.js`**：按 v2 新写，返回 `kind:'video'`、`url` + `audioUrl`、`quality`、`mime`。
+- 对宿主：新增字段全部可选；缺省 `kind` 时按插件 `type` 推断，旧版宿主会忽略不认识的字段，不会因此出错。
+
+## 10. 三类插件 demo（`examples/`）
+
+三个文件都能直接运行，每一行都有注释，重点看结构和返回值：
+
+| 文件 | `type` | 实现的函数 | 讲什么 |
+|---|---|---|---|
+| [`demo-music.js`](examples/demo-music.js) | `music` | 推荐、搜索、专辑详情、音质、取流 | 清单字段；条目 `item` / 合集 `album` / 结果 `{items, albums, hasMore}`；`getMediaSource` 各字段 |
+| [`demo-video.js`](examples/demo-video.js) | `video` | 推荐、搜索、清晰度、取流 | 与音乐插件的唯一差别：`type` 与 `getMediaSource`——单条混合流只给 `url`，画面 / 音频分离给 `url` + `audioUrl` |
+| [`demo-lyrics.js`](examples/demo-lyrics.js) | `lyrics` | `searchLyrics`、`getLyricById` | 候选结构 `[{id,title,artist,...}]` 与 LRC 文本；宿主的自动 / 手动匹配流程 |
+
+**整体结构（三类通用）**：`var plugin = { 清单字段, 函数… }`，函数全部同步，`throw new Error('原因')` 报错。
+
+**返回值速查**
+
+| 函数 | 返回 |
+|---|---|
+| `getRecommendCategories()` | `[{id, name, children?}]` |
+| `recommend(page, categoryId)` / `search(keyword, page, type)` | `{items:[item], albums?:[album], hasMore}` |
+| `getAlbumInfo(album, page)` | `{album, items, albums?, hasMore}` |
+| `getQualities(item)` | `[{id, label}]`，高→低 |
+| `getMediaSource(item, qualityId)` | `{url, kind?, audioUrl?, headers?, backupUrls?, quality?, mime?}` |
+| `searchLyrics({keyword,title,artist,durationMs})` | `[{id, title, artist, album?, durationMs?}]` |
+| `getLyricById(id)` / `getLyric(item)` | LRC 文本（`getLyric` 可返回 `null`） |
 
 ## 参考实现
 
