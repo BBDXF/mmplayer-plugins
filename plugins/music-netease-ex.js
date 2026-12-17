@@ -58,7 +58,7 @@ function neAccount(){
   neAccountCache={signature:signature,time:Date.now(),account:account};return account;
 }
 var plugin={
-  id:'mm.music.netease-ex',name:'网易云音乐 (无损镜像)',version:'1.1.0',author:'andyplayer',description:'网易云 EX 版：在官方网易云源（mm.music.netease）基础上，无损/极高优先尝试 GD 音乐台公开镜像拿匿名 FLAC，失败自动回落到官方播放接口（登录后可达会员音质）。搜索/推荐/歌单/专辑/歌词与官方源一致。怪癖：镜像为第三方公开服务，可能限流或失效，此时静默回落到官方路径。',type:'music',searchTypes:['song','album','playlist'],
+  id:'mm.music.netease-ex',name:'网易云音乐 (无损镜像)',version:'1.2.0',author:'andyplayer',description:'网易云 EX 版：在官方网易云源（mm.music.netease）基础上，无损/极高优先尝试 GD 音乐台公开镜像拿匿名 FLAC，失败自动回落到官方播放接口（登录后可达会员音质）。搜索/推荐/歌单/专辑/歌词与官方源一致。spec v3 线路：同一条歌在 GD 镜像 与 网易官方 两条线路间切换（默认无损走镜像，可手动选官方；镜像不可用时自动顺延到官方）。怪癖：镜像为第三方公开服务，可能限流或失效，此时静默回落到官方路径。',type:'music',searchTypes:['song','album','playlist'],
   userVariables:[{key:'cookie',name:'登录 Cookie',hint:'MUSIC_U=...; __csrf=...',secret:true,multiline:true}],
   login:{type:'webview',url:'https://music.163.com/',cookieDomains:['music.163.com','y.music.163.com']},
   onConfigChanged:function(){neAccountCache=null;},
@@ -103,20 +103,29 @@ var plugin={
     return {kind:'album',album:{id:parsed.kind+':'+parsed.id,title:parsed.kind==='album'?'网易云专辑 '+parsed.id:'网易云歌单 '+parsed.id,extra:parsed}};
   },
   getQualities:function(){return NE_LEVELS;},
-  getMediaSource:function(song,qualityId){
-    // Lossless/hires request and no login cookie: try the public mirror first for anonymous FLAC.
+  // Spec v3 lines: two independent providers for the same song. Default (undefined lineId)
+  // keeps the historical behaviour (GD mirror first when a lossless tier is requested).
+  getLines:function(){return [{id:'official',label:'网易官方'},{id:'mirror',label:'GD 音乐台 · 镜像'}];},
+  getMediaSource:function(song,qualityId,lineId){
+    var useMirror=lineId==='mirror'; // explicit mirror; unknown/undefined -> default below
+    if(lineId==null||lineId===''){ // default: mirror first for a lossless/hires (or unspecified) request
+      useMirror=(qualityId==='lossless'||qualityId==='hires'||!qualityId);
+    }
     var mirrorTarget=null;
-    if(qualityId==='lossless'||qualityId==='hires'||!qualityId){
+    if(useMirror){ // GD public mirror: anonymous FLAC for lossless; falls back to official when it fails
       mirrorTarget=neMirrorLossless(song.id);
       if(mirrorTarget&&mirrorTarget.isFlac){
-        return {url:mirrorTarget.url,headers:{'User-Agent':'Mozilla/5.0'},quality:{id:'lossless',label:'无损'},mime:'audio/flac',preview:false,provider:'GD 音乐台 · 公开镜像'};
+        return {url:mirrorTarget.url,headers:{'User-Agent':'Mozilla/5.0'},quality:{id:'lossless',label:'无损'},mime:'audio/flac',preview:false,provider:'GD 音乐台 · 公开镜像',line:{id:'mirror',label:'GD 音乐台 · 镜像'}};
+      }
+      if(lineId==='mirror'&&!mirrorTarget){ // explicit mirror but it's unavailable -> no silent fallback
+        throw new Error('GD 音乐台镜像不可用，请改用网易官方线路');
       }
     }
     var level=qualityId||'hires',data=neApi('/api/song/enhance/player/url/v1',{ids:JSON.stringify([Number(song.id)]),level:level,encodeType:'flac'},true).data||[];
     var source=data.filter(function(item){return String(item.id)===String(song.id);})[0];if(!source||source.code!==200||!source.url)throw new Error('网易云：该歌曲无版权或需要登录/会员（code '+(source?source.code:'无数据')+'）');
     var actual=source.level||level,quality=NE_LEVELS.filter(function(q){return q.id===actual;})[0]||{id:actual,label:actual};
     var preview=source.freeTrialInfo!==null&&source.freeTrialInfo!==undefined,trialSeconds=0;if(preview){console.warn('仅试听片段');trialSeconds=Math.round((Number(source.freeTrialInfo.end)||0)-(Number(source.freeTrialInfo.start)||0));quality={id:quality.id,label:'试听'+(trialSeconds>0?' '+trialSeconds+'s':'')};}
-    return {url:source.url,headers:{'User-Agent':'Mozilla/5.0',Referer:'https://music.163.com/'},quality:quality,mime:source.type==='flac'?'audio/flac':source.type==='mp3'?'audio/mpeg':source.type==='m4a'?'audio/mp4':null,preview:preview,trial:preview,trialSeconds:trialSeconds};
+    return {url:source.url,headers:{'User-Agent':'Mozilla/5.0',Referer:'https://music.163.com/'},quality:quality,mime:source.type==='flac'?'audio/flac':source.type==='mp3'?'audio/mpeg':source.type==='m4a'?'audio/mp4':null,preview:preview,trial:preview,trialSeconds:trialSeconds,line:{id:'official',label:'网易官方'}};
   },
   getLyric:function(song){return neLyric(song.id);}
 };
@@ -127,8 +136,8 @@ var plugin={
 (function () {
   var raw = plugin.getMediaSource;
   if (typeof raw !== 'function') return;
-  plugin.getMediaSource = function (song, qualityId) {
-    var r = raw.call(plugin, song, qualityId);
+  plugin.getMediaSource = function (song, qualityId, lineId) {
+    var r = raw.call(plugin, song, qualityId, lineId);
     if (!r || typeof r !== 'object') return r;
     if (!r.kind) r.kind = 'audio';
     if (!r.quality) r.quality = {id: 'default', label: '默认'};

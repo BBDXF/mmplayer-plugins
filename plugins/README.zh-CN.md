@@ -28,11 +28,11 @@
 | `music-kugou.js` | `mm.music.kugou` | 音乐 | 酷狗搜索 / 播放地址解析 / 歌词 / 榜单；可选 Cookie 解锁 VIP / 更高音质；匿名可播完整 128K | 酷狗（m.kugou.com） |
 | `music-kuwo.js` | `mm.music.kuwo` | 音乐 | 酷我搜索 / 经车机接口按音质取链（FLAC / 320K / 192K OGG / 128K）；歌词内置；可选 Cookie | 酷我音乐 |
 | `music-navidrome.js` | `mm.music.navidrome` | 音乐 | 自建 Navidrome / Subsonic 服务器：搜索、播放服务器原始文件不转码、歌词来自服务器；需填服务器地址 + 用户名 + 密码 | Navidrome（自建） |
-| `music-netease-ex.js` | `mm.music.netease-ex` | 音乐 | 网易云 EX 版：与 `music-netease.js` 相同，另加 GD 音乐台公开镜像前置步骤，无损 / Hi-Res 时先匿名取 FLAC，失败自动回落到官方播放接口 | 网易云音乐 + music-api.gdstudio.xyz 镜像 |
+| `music-netease-ex.js` | `mm.music.netease-ex` | 音乐 | 网易云 EX 版：与 `music-netease.js` 相同，另加 GD 音乐台公开镜像前置步骤，无损 / Hi-Res 时先匿名取 FLAC，失败自动回落到官方播放接口；spec v3 线路可在「GD 镜像」与「网易官方」间切换 | 网易云音乐 + music-api.gdstudio.xyz 镜像 |
 | `music-netease.js` | `mm.music.netease` | 音乐 | 网易云音乐搜索 / 推荐 / 专辑 / 歌单 / 播放 / 歌词；可选 Cookie 解锁每日推荐与 VIP 音质 | 网易云音乐 |
 | `music-qqmusic.js` | `mm.music.qqmusic` | 音乐 | QQ 音乐搜索 / 播放 / 歌词，五档音质；可选 Cookie 解锁 VIP 与更高音质 | QQ 音乐 |
-| `music-radio-browser.js` | `mm.music.radio-browser` | 音乐 | Radio Browser 国际电台目录：推荐（按点击量热门台）+ 标签 / 国家分类浏览、按台名搜索；镜像自动故障转移 | Radio Browser API |
-| `music-radio-cn.js` | `mm.music.radio-cn` | 音乐 | 国内直播电台：蜻蜓 FM、喜马拉雅、云听 + Radio Browser 中国电台与央广静态流；按来源 / 省份 / 类别浏览 | 蜻蜓 FM、喜马拉雅、radio.cn |
+| `music-radio-browser.js` | `mm.music.radio-browser` | 音乐 | Radio Browser 国际电台目录：推荐（按点击量热门台）+ 标签 / 国家分类浏览、按台名搜索；镜像自动故障转移，spec v3 线路可手动指定 de1/fi1/at1/nl1 镜像 | Radio Browser API |
+| `music-radio-cn.js` | `mm.music.radio-cn` | 音乐 | 国内直播电台：蜻蜓 FM、喜马拉雅、云听 + Radio Browser 中国电台与央广静态流；按来源 / 省份 / 类别浏览；spec v3 线路同一电台在可用渠道间切换（蜻蜓主 / 备 CDN、喜马拉雅音质档位、云听直播 / 央广静态、Radio Browser 缓存 / 刷新地址） | 蜻蜓 FM、喜马拉雅、radio.cn |
 | `music-wikimedia.js` | `mm.music.wikimedia` | 音乐 | 维基共享资源公有版权 / CC 音频，常有 FLAC/OGG 原文件；MediaWiki API；匿名可用 | Wikimedia Commons |
 | `video-bilibili.js` | `mm.video.bilibili` | 视频 | 哔哩哔哩视频：热门 / 分区排行 / 搜索，解析 BV、UP 合集、收藏夹链接；DASH 画面流 + 音频流（外挂音轨），可选清晰度；可选登录 Cookie 解锁收藏夹与高清 | 哔哩哔哩 |
 | `video-invidious.js` | `mm.video.invidious` | 视频 | YouTube 视频：经 Invidious 公共实例热门 / 流行 / 关键词搜索，解析视频与播放列表链接；DASH 画面流 + 音频流（外挂音轨）多档清晰度，混合流兜底，Piped 接口救底；实例故障切换 + 健康记忆，设置可配自定义实例（优先尝试），大响应缓存 45 分钟 | Invidious / Piped |

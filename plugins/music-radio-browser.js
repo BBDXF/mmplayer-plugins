@@ -21,6 +21,12 @@ function rbGet(path){
   }
   throw new Error('Radio Browser 接口不可用：'+String(last));
 }
+// One mirror only (spec v3 lineId); used by getMediaSource when a specific line is picked.
+function rbGetOn(mirror,path){
+  var response=http.get(mirror+path,{'User-Agent':RB_UA},{timeoutMs:9000});
+  if(response.status!==200)throw new Error('HTTP '+response.status);
+  return JSON.parse(response.body);
+}
 function rbMime(url,codec){
   if(/\.m3u8(?:[?#]|$)/i.test(url))return 'application/x-mpegURL';
   if(/\.mp3(?:[?#]|$)/i.test(url))return 'audio/mpeg';
@@ -55,7 +61,7 @@ function rbList(params){
   return {items:items,hasMore:rows.length>=RB_LIMIT};
 }
 var plugin={
-  id:'mm.music.radio-browser',name:'Radio Browser',version:'1.2.0',author:'AndyPlayer',description:'radio-browser.info 国际电台目录：推荐（按点击量热门台）+ 标签 / 国家分类浏览 + 按台名搜索（中英文均可），返回直播流。无配置、无 Cookie，匿名全可用；de1/fi1 等镜像自动故障转移，播放前会刷新最新可用地址并带备用地址。限制：直播流无试听/完整之分；视频类流（h264/hevc）被过滤；目录为社区维护，单个电台质量参差。',type:'music',searchTypes:['song'],
+  id:'mm.music.radio-browser',name:'Radio Browser',version:'1.3.0',author:'AndyPlayer',description:'radio-browser.info 国际电台目录：推荐（按点击量热门台）+ 标签 / 国家分类浏览 + 按台名搜索（中英文均可），返回直播流。无配置、无 Cookie，匿名全可用；de1/fi1/at1/nl1 镜像自动故障转移，spec v3 线路可手动指定镜像；播放前会刷新最新可用地址并带备用地址。限制：直播流无试听/完整之分；视频类流（h264/hevc）被过滤；目录为社区维护，单个电台质量参差。',type:'music',searchTypes:['song'],
   getRecommendCategories:function(){
     // 两组分类独立抓取：一组失败只少一组，两组都失败返回 []（宿主隐藏分类，推荐仍可用）。
     var groups=[];
@@ -97,10 +103,20 @@ var plugin={
     var kw=String(keyword||'').trim();if(kw)params.name=kw;
     return rbList(params);
   },
-  getMediaSource:function(song){
-    var extra=(song&&song.extra)||{},id=String(extra.stationId||(song&&song.id)||''),fresh=null;
+  // spec v3 lines: the radio-browser mirror sites, preferred first. lineId selects one mirror;
+  // default keeps the existing auto-failover (rbGet).
+  getLines:function(){
+    var i,out=[];
+    for(i=0;i<RB_MIRRORS.length;i++)out.push({id:String(i),label:RB_MIRRORS[i].replace(/^https?:\/\//,'').replace(/\.api\.radio-browser\.info$/,'')});
+    return out;
+  },
+  getMediaSource:function(song,qualityId,lineId){
+    var extra=(song&&song.extra)||{},id=String(extra.stationId||(song&&song.id)||''),fresh=null,base=null;
+    var li=lineId==null?null:Number(lineId);
+    if(li!=null&&!(li>=0&&li<RB_MIRRORS.length))li=null; // unknown lineId -> default
+    if(li!=null)base=RB_MIRRORS[li];
     if(id)try{
-      var rows=rbGet('/json/stations/byuuid/'+encodeURIComponent(id));
+      var rows=base?rbGetOn(base,'/json/stations/byuuid/'+encodeURIComponent(id)):rbGet('/json/stations/byuuid/'+encodeURIComponent(id));
       if(Array.isArray(rows)&&rows.length&&rows[0])fresh=rows[0];
     }catch(error){console.warn('radio-browser 播放地址刷新失败',String(error));}
     var cands=[];
@@ -112,7 +128,7 @@ var plugin={
     var backups=[];
     for(i=0;i<cands.length;i++)if(cands[i].url!==pick.url)backups.push(cands[i].url);
     var codec=fresh&&fresh.codec?String(fresh.codec):String(extra.codec||'');
-    return {url:pick.url,headers:{'User-Agent':RB_UA},quality:{id:'radio',label:'电台'},backupUrls:backups.slice(0,8),mime:rbMime(pick.url,codec)};
+    return {url:pick.url,headers:{'User-Agent':RB_UA},quality:{id:'radio',label:'电台'},backupUrls:backups.slice(0,8),mime:rbMime(pick.url,codec),line:li!=null?{id:String(li),label:RB_MIRRORS[li].replace(/^https?:\/\//,'').replace(/\.api\.radio-browser\.info$/,'')}:undefined};
   }
 };
 
@@ -122,8 +138,8 @@ var plugin={
 (function () {
   var raw = plugin.getMediaSource;
   if (typeof raw !== 'function') return;
-  plugin.getMediaSource = function (song, qualityId) {
-    var r = raw.call(plugin, song, qualityId);
+  plugin.getMediaSource = function (song, qualityId, lineId) {
+    var r = raw.call(plugin, song, qualityId, lineId);
     if (!r || typeof r !== 'object') return r;
     if (!r.kind) r.kind = 'audio';
     if (!r.quality) r.quality = {id: 'default', label: '默认'};

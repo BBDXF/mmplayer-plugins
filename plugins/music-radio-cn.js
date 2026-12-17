@@ -45,13 +45,6 @@ function qtMap(item,region){
   var id=item.content_id||item.id,area=(item.region&&item.region.title)||region||(item.categories&&item.categories[0]&&item.categories[0].title)||'电台';
   return radioSong('qt',id,item.title,area,item.cover||item.imgUrl,item.nowplaying&&(item.nowplaying.title||item.nowplaying.name),{source:'qt',stationId:String(id),description:String(item.description||item.desc||'').slice(0,300)});
 }
-function qtLiveSource(id){
-  if(!/^\d+$/.test(String(id)))throw new Error('蜻蜓电台 ID 无效');
-  var path='/live/'+id+'/64k.mp3',ts=(Math.floor(nowMs()/1000)+3600).toString(16);
-  var message='app_id=web&path='+encodeURIComponent(path)+'&ts='+ts;
-  var sign=crypto.hmacMd5('Lwrpu$K5oP',message),tail=path+'?app_id=web&ts='+ts+'&sign='+sign;
-  return {url:'https://lhttp.qtfm.cn'+tail,headers:RADIO_HEADERS,backupUrls:['https://lhttp.qingting.fm'+tail],mime:'audio/mpeg'};
-}
 function qtSearch(keyword,page){
   var data=radioGet('https://search.qingting.fm/v3/search?'+radioQuery({k:keyword,page:page,pagesize:30,include:'channel_live',k_src:'direct'}));
   if(data.errcode!==0)throw new Error('蜻蜓搜索不可用');var body=data.data&&data.data.data||{},docs=(body.docs||[]).filter(function(item){return !!item.id&&(!item.type||item.type==='channel_live');});
@@ -104,8 +97,40 @@ function radioSourceUrls(urls){
   var valid=urls.map(radioUrl).filter(function(url,index,all){return !!url&&all.indexOf(url)===index;});if(!valid.length)throw new Error('电台没有可用直播地址');
   return {url:valid[0],headers:RADIO_HEADERS,backupUrls:valid.slice(1,9),mime:radioMime(valid[0])};
 }
+// spec v3 lines: the same-source alternate routes for one station. Returns [{id,label,urls}]
+// (urls = the concrete stream urls behind that route; label = what to show on the 线路 button).
+// A single route still returns one entry (no host button), but keeps line info consistent.
+function radioRoutes(song){
+  var extra=song&&song.extra?song.extra:{},out=[];
+  if(extra.source==='qt'){
+    // one signed tail, served by two CDN hosts
+    var path='/live/'+extra.stationId+'/64k.mp3',ts=(Math.floor(nowMs()/1000)+3600).toString(16);
+    var message='app_id=web&path='+encodeURIComponent(path)+'&ts='+ts;
+    var sign=crypto.hmacMd5('Lwrpu$K5oP',message),tail=path+'?app_id=web&ts='+ts+'&sign='+sign;
+    out.push({id:'qtfm',label:'蜻蜓主线路',urls:['https://lhttp.qtfm.cn'+tail]});
+    out.push({id:'qingting',label:'蜻蜓备线',urls:['https://lhttp.qingting.fm'+tail]});
+  }else if(extra.source==='xm'){
+    var xurls=xmUrls(extra.playUrl||{});
+    if(xurls.length){out.push({id:'best',label:'最佳音质',urls:xurls});}
+    var aac=[];extra.playUrl&&['aac64','aac24'].forEach(function(k){var u=radioHttps(extra.playUrl[k]);if(u)aac.push(u);});
+    if(aac.length&&aac[0]!==xurls[0])out.push({id:'aac',label:'AAC',urls:aac});
+  }else if(extra.source==='yt'){
+    var urls=[];try{var fresh=ytList(extra.provinceCode||'0',extra.categoryId||'0',true).filter(function(item){return String(item.contentId)===String(extra.stationId);})[0];if(fresh)urls=ytUrls(fresh);}catch(error){/* refresh failure: fall back to cached */ }
+    var base=urls.length?urls:ytUrls(extra.playUrls||{});
+    if(base.length)out.push({id:'live',label:'云听直播',urls:base});
+    var fb=ytStaticFallback(song.title||'');
+    if(fb)out.push({id:'static',label:'央广静态',urls:[fb]});
+  }else if(extra.source==='rb'){
+    var rb=[extra.url];
+    out.push({id:'cached',label:'缓存地址',urls:rb});
+    if(extra.stationId)out.push({id:'fresh',label:'刷新地址',urls:[]}); // resolved lazily below
+  }else{
+    out.push({id:'direct',label:'直播流',urls:extra.url?[extra.url]:[]});
+  }
+  return out;
+}
 var plugin={
-  id:'mm.music.radio-cn',name:'国内电台',version:'1.1.0',author:'AndyPlayer',description:'国内直播电台聚合：蜻蜓FM、喜马拉雅、云听（中国之声/经济之声等国家台）三个源，外加 Radio Browser 中国电台与央广静态流；按来源/省份/类别浏览分类，也可粘贴自定义直播流地址解析。无配置、无 Cookie，匿名即用。怪癖与限制：全是直播流，无试听/完整之分；搜索主要靠蜻蜓+Radio Browser，喜马拉雅/云听只命中本地缓存；云听接口失效时国家台降级为央广静态流；目录结果本地缓存最多 500 条供离线复用。',type:'music',searchTypes:['song'],
+  id:'mm.music.radio-cn',name:'国内电台',version:'1.2.0',author:'AndyPlayer',description:'国内直播电台聚合：蜻蜓FM、喜马拉雅、云听（中国之声/经济之声等国家台）三个源，外加 Radio Browser 中国电台与央广静态流；按来源/省份/类别浏览分类，也可粘贴自定义直播流地址解析。无配置、无 Cookie，匿名即用。spec v3 线路：同一电台在可用渠道间切换线路（蜻蜓主/备 CDN、喜马拉雅音质档位、云听直播/央广静态、Radio Browser 缓存/刷新地址）。怪癖与限制：全是直播流，无试听/完整之分；搜索主要靠蜻蜓+Radio Browser，喜马拉雅/云听只命中本地缓存；云听接口失效时国家台降级为央广静态流；目录结果本地缓存最多 500 条供离线复用。',type:'music',searchTypes:['song'],
   getRecommendCategories:function(){
     var qtGenres=radioOptional('qt.genres',function(){return qtApi('/categories',{type:'channel'},true);},QT_GENRES);
     var qtRegions=radioOptional('qt.regions',function(){return qtApi('/regions',null,true);},RADIO_PROVINCES.map(function(p){return {id:p[2],title:p[1]};}));
@@ -146,23 +171,33 @@ var plugin={
     return {items:result,hasMore:hasMore};
   },
   resolveUrl:function(text){var url=radioUrl(String(text||'').trim());if(!url)throw new Error('请输入有效的 HTTP/HTTPS 直播流地址');return {kind:'song',song:radioSong('url',crypto.md5(url),'自定义电台','直播流','','',{source:'url',url:url})};},
-  getMediaSource:function(song){
-    var extra=song.extra||{};
-    if(extra.source==='qt')return qtLiveSource(extra.stationId);
-    if(extra.source==='xm')return radioSourceUrls(xmUrls(extra.playUrl||{}));
-    if(extra.source==='yt'){
-      var urls=[],fallback=ytStaticFallback(song.title);
-      try{var fresh=ytList(extra.provinceCode||'0',extra.categoryId||'0',true).filter(function(item){return String(item.contentId)===String(extra.stationId);})[0];if(fresh)urls=ytUrls(fresh);}
-      catch(error){console.warn('云听刷新失败',String(error));}
-      if(fallback)urls.push(fallback);return radioSourceUrls(urls);
+  // spec v3 lines: same-source alternate routes for a live station. Host shows the 线路 button
+  // when >=2 routes; each returns [{id,label}], matched by the lineId 3rd arg of getMediaSource.
+  getLines:function(song){
+    var routes=radioRoutes(song),out=[],i;
+    for(i=0;i<routes.length;i++)out.push({id:routes[i].id,label:routes[i].label});
+    return out;
+  },
+  getMediaSource:function(song,qualityId,lineId){
+    var extra=song.extra||{},routes=radioRoutes(song),i,r;
+    var want=String(lineId==null?'':lineId);
+    // resolve an explicitly chosen route first; unknown/undefined -> the first route (default)
+    if(want){for(i=0;i<routes.length;i++)if(routes[i].id===want)break;if(i<routes.length)r=routes[i];}
+    if(!r)r=routes[0]||{urls:[]};
+    // rb 'fresh' route resolves its URL lazily (network hit only when that line is chosen)
+    var urls;
+    if(extra.source==='rb'&&r.id==='fresh'){
+      urls=[extra.url];
+      if(extra.stationId)try{var clicked=radioGet((extra.server||RADIO_BROWSER_MIRRORS[0])+'/json/url/'+encodeURIComponent(extra.stationId));if(clicked.ok&&radioUrl(clicked.url))urls.unshift(clicked.url);}catch(error){/* keep cached */ }
+    }else{
+      urls=r.urls;
     }
-    if(extra.source==='rb'){
-      var rbUrls=[extra.url];
-      if(extra.stationId)try{var clicked=radioGet((extra.server||RADIO_BROWSER_MIRRORS[0])+'/json/url/'+encodeURIComponent(extra.stationId));if(clicked.ok&&radioUrl(clicked.url))rbUrls.unshift(clicked.url);}catch(error){console.warn('Radio Browser 播放链接刷新失败',String(error));}
-      var result=radioSourceUrls(rbUrls);if(extra.hls&&!result.mime)result.mime='application/x-mpegURL';return result;
-    }
-    if(extra.source==='static'||extra.source==='url')return radioSourceUrls([extra.url]);
-    throw new Error('未知电台来源');
+    // source-specific first-position preference for yt (live over static) and extra hls hint
+    var result=radioSourceUrls(urls),ms=result;
+    if(extra.source==='yt'&&r.id==='static')ms.mime='application/x-mpegURL';
+    if(extra.hls&&!ms.mime)ms.mime='application/x-mpegURL';
+    ms.line={id:r.id,label:r.label};
+    return ms;
   }
 };
 
@@ -172,8 +207,8 @@ var plugin={
 (function () {
   var raw = plugin.getMediaSource;
   if (typeof raw !== 'function') return;
-  plugin.getMediaSource = function (song, qualityId) {
-    var r = raw.call(plugin, song, qualityId);
+  plugin.getMediaSource = function (song, qualityId, lineId) {
+    var r = raw.call(plugin, song, qualityId, lineId);
     if (!r || typeof r !== 'object') return r;
     if (!r.kind) r.kind = 'audio';
     if (!r.quality) r.quality = {id: 'default', label: '默认'};
