@@ -1,5 +1,4 @@
-> 本文是 **MMPlayerEx**（音乐 + 视频播放器）的插件规范，也是仓库的规范正本。
-> 三类插件的可运行示例见 [`examples/`](examples/)；已发布的插件在 [`mmplayer-ex`](https://github.com/BBDXF/mmplayer-plugins/tree/mmplayer-ex) 分支。
+> 本文是 **MMPlayerEx**（音乐 + 视频播放器）的插件规范。三类插件的可运行示例见 [`examples/`](examples/)。
 > MMPlayer（纯音乐版）使用其中 music / lyrics 的子集（不含 `video`、`kind`、`audioUrl`）。
 
 # 插件规范（音频 / 视频）v2
@@ -11,7 +10,7 @@ MMPlayerEx 沿用 andyplayer 的单文件插件格式，并在其上加入 **视
 
 - 单个自包含的 ES5 脚本，定义全局 `var plugin = { ... }`；不能 `import`，不能依赖其他文件（公共辅助代码请直接合并进文件）。
 - 所有函数**同步**（返回 Promise 视为错误）；返回值必须可 JSON 序列化，最大 3 MB；单次调用最长 15 秒。
-- 可用对象：`http.get / http.post`、`storage`（按插件持久化）、`env`（用户配置，只读）、`crypto`（md5 / sha / hmac / aes / rsa）、`util`（hex / base64）、`console`。完整说明见 MMPlayerEx 的 `docs/plugins.md`。
+- 可用对象：`http.get / http.post`、`storage`（按插件持久化）、`env`（用户配置，只读）、`crypto`（md5 / sha / hmac / aes / rsa）、`util`（hex / base64）、`console`。
 - 出错一律 `throw new Error('可读的原因')`；宿主把 message 原样展示给用户。
 
 ## 2. 清单字段
@@ -106,7 +105,7 @@ getMediaSource: function (item, qualityId) {
 | `getMediaSource` 的 `kind:'video'` / `audioUrl` 播放 | 规划中（本规范先行，插件可按此编写） |
 | `login` 网页登录取 Cookie | 暂不支持，请手动把 Cookie 粘贴到插件设置 |
 
-## 8. 编写清单
+## 8. 实现要点
 
 - [ ] `id` / `type` / 文件名一致；`version` 每次改动递增
 - [ ] 所有函数同步、无 Promise；返回值可 JSON 序列化
@@ -146,8 +145,3 @@ getMediaSource: function (item, qualityId) {
 | `getMediaSource(item, qualityId)` | `{url, kind?, audioUrl?, headers?, backupUrls?, quality?, mime?}` |
 | `searchLyrics({keyword,title,artist,durationMs})` | `[{id, title, artist, album?, durationMs?}]` |
 | `getLyricById(id)` / `getLyric(item)` | LRC 文本（`getLyric` 可返回 `null`） |
-
-## 参考实现
-
-- 音乐：[`music-bilibili.js`](https://github.com/BBDXF/mmplayer-plugins/blob/mmplayer-ex/plugins/music-bilibili.js)（只取音频流）
-- 视频：[`video-bilibili.js`](https://github.com/BBDXF/mmplayer-plugins/blob/mmplayer-ex/plugins/video-bilibili.js)（DASH 画面流 + 音频流、清晰度选择、分区排行）
