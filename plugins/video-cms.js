@@ -3,7 +3,7 @@
 // (detail without ids == full-field list on every maccms10 generation). play urls come as
 // "线路名$$$第1集$url#第2集$url" and are split here; direct m3u8 links, mpv plays them natively.
 // Each site (built-ins, userVariables.mirrors lines, or the single userVariables.url) is an independent
-// RESOURCE: the first row of the online page's categories picks the site; item ids carry the site key
+// RESOURCE: the online page's site dropdown (getSources) picks the site; item ids carry the site key
 // (cmv:<key>:<vid>) so a vod_id is never resolved against another site. Switching an item to another site is the host's 换源:
 // it searches every getSources() entry by TITLE (search(…, sourceId)), never by id. Legacy ids without a key resolve
 // against the first site.
@@ -177,49 +177,38 @@ function cmDetail(vid, start, site) {
 }
 // ---- plugin ------------------------------------------------------------------------------------------
 var plugin = {
-  id: 'mm.video.cms', name: 'MacCMS 影视', version: '1.3.0', author: 'MMPlayerEx',
-  description: 'MacCMS V10（苹果CMS）影视站：内置量子 / 非凡 / 电影天堂 / 光速 / 素博 / 暴风 / 极速资源站，每个站是独立的资源——在线页第一排分类即站点，点击切换，第二排是该站的分类；关键词搜索作用于当前浏览的站；影片条目点开即播（自动选 m3u8 播放源），多集影片可从条目菜单「打开专辑」选集；播放器「线路」菜单列出本站的其他播放源；播放器的「换源」会在其他站点按片名搜索同名影片（不按 ID）；粘贴 m3u8 / mp4 / flv 流地址直接播放，粘贴影片详情页链接或影片 ID 直接打开。userVariables.url 可指向任意 MacCMS 站点（根地址或完整 provide/vod 接口地址，需在后台开启视频 API），填写后只用这一个站；mirrors 每行一个额外站点，排在内置之前。怪癖：播放地址是采集来的 m3u8 直链，部分 CDN 仅限国内网络；各站片库和影片 ID 不同，同一影片在不同站是不同条目；无播放记录 / 续播；无清晰度选择（跟随流本身）；分类与详情有缓存（6 小时 / 30 分钟）。',
+  id: 'mm.video.cms', name: 'MacCMS 影视', version: '1.4.0', author: 'MMPlayerEx',
+  description: 'MacCMS V10（苹果CMS）影视站：内置量子 / 非凡 / 电影天堂 / 光速 / 素博 / 暴风 / 极速资源站，每个站是独立的资源——在线页插件下拉旁的“站点”下拉用来切换，分类与关键词搜索都只作用于当前站；影片条目点开即播（自动选 m3u8 播放源），多集影片可从条目菜单「打开专辑」选集；播放器「线路」菜单列出本站的其他播放源；播放器的「换源」会在其他站点按片名搜索同名影片（不按 ID）；粘贴 m3u8 / mp4 / flv 流地址直接播放，粘贴影片详情页链接或影片 ID 直接打开。userVariables.url 可指向任意 MacCMS 站点（根地址或完整 provide/vod 接口地址，需在后台开启视频 API），填写后只用这一个站；mirrors 每行一个额外站点，排在内置之前。怪癖：播放地址是采集来的 m3u8 直链，部分 CDN 仅限国内网络；各站片库和影片 ID 不同，同一影片在不同站是不同条目；无播放记录 / 续播；无清晰度选择（跟随流本身）；分类与详情有缓存（6 小时 / 30 分钟）。',
   type: 'video',
   userVariables: [
     {key: 'url', name: '站点地址', hint: 'MacCMS 站点根地址（如 http://192.168.1.8:8090）或完整接口地址（…/api.php/provide/vod/）；填写后只使用这一个站'},
     {key: 'mirrors', name: '额外站点', hint: '每行一个额外的 MacCMS 接口地址（站点根或 provide/vod），作为独立站点排在内置资源站之前', multiline: true}
   ],
-  // Two levels: site (first row) -> categories of that site. Class lists are cached per site; sites without a
-  // cache are fetched with a short timeout inside a total budget, the rest only offer 最新收录 until the next load.
-  getRecommendCategories: function () {
-    var start = Date.now(), sites = cmSites(), out = [], i, j, k, cls, tops, kids, c, cats, sk;
-    for (i = 0; i < sites.length; i++) {
-      sk = 's:' + sites[i].key;
-      cls = cmClasses(sites[i], start, i === 0 ? 8000 : (Date.now() - start < 9000 ? 3000 : 0));
-      cats = [{id: sk + '|t:0', name: '最新收录'}];
-      tops = [];
+  // The host's source dropdown (getSources) picks the site; its id arrives as the last argument of
+  // getRecommendCategories / recommend / search. Categories: top-level types with their children (two rows).
+  getRecommendCategories: function (sourceId) {
+    var start = Date.now(), site = cmSiteOf(sourceId ? String(sourceId) : '', ''), cls = cmClasses(site, start, CM_TIMEOUT), cats = [], i, j, c, kids, tops = [];
+    for (i = 0; i < cls.length; i++) {
+      c = cls[i];
+      if (c && c.type_id != null && (!c.type_pid || String(c.type_pid) === '0' || String(c.type_pid) === String(c.type_id))) tops.push(c);
+    }
+    if (!tops.length) tops = cls; // flat list without usable pids
+    for (i = 0; i < tops.length; i++) {
+      kids = [];
       for (j = 0; j < cls.length; j++) {
         c = cls[j];
-        if (c && c.type_id != null && (!c.type_pid || String(c.type_pid) === '0' || String(c.type_pid) === String(c.type_id))) tops.push(c);
+        if (c && c.type_pid != null && String(c.type_pid) === String(tops[i].type_id) && String(c.type_id) !== String(tops[i].type_id)) kids.push(c);
       }
-      if (!tops.length) tops = cls;
-      for (j = 0; j < tops.length; j++) {
-        kids = [];
-        for (k = 0; k < cls.length; k++) {
-          c = cls[k];
-          if (c && c.type_pid != null && String(c.type_pid) === String(tops[j].type_id) && String(c.type_id) !== String(tops[j].type_id)) kids.push(c);
-        }
-        if (kids.length) {
-          for (k = 0; k < kids.length; k++) cats.push({id: sk + '|t:' + kids[k].type_id, name: String(tops[j].type_name || tops[j].type_id) + ' · ' + String(kids[k].type_name || kids[k].type_id)});
-        } else cats.push({id: sk + '|t:' + tops[j].type_id, name: String(tops[j].type_name || tops[j].type_id)});
-      }
-      out.push({id: sk, name: sites[i].name, children: cats});
+      cats.push({id: 't:' + tops[i].type_id, name: String(tops[i].type_name || tops[i].type_id),
+        children: kids.length ? kids.map(function (k) {return {id: 't:' + k.type_id, name: String(k.type_name || k.type_id)};}) : undefined});
     }
-    return out;
+    if (cats.length) cats.unshift({id: 't:0', name: '最新收录'});
+    return cats;
   },
-  recommend: function (page, category) {
-    var start = Date.now(), p = Math.max(1, Number(page) || 1), c = String(category || ''), d, items = [], i, key = '', t = '', m, site;
-    m = c.match(/^s:([^|]+)(?:\|t:(\d+))?$/);
-    if (m) {key = m[1]; t = m[2] || '';} else if (c.indexOf('t:') === 0) t = c.slice(2);
-    site = cmSiteOf(key, '');
-    storage.set('cm.cur', site.key); // search follows the site last browsed
+  recommend: function (page, category, sourceId) {
+    var start = Date.now(), p = Math.max(1, Number(page) || 1), c = String(category || ''), d, items = [], i, site = cmSiteOf(sourceId ? String(sourceId) : '', '');
     var params = {ac: 'detail', pg: p, pagesize: CM_PAGE};
-    if (t && t !== '0') params.t = t;
+    if (c.indexOf('t:') === 0 && c.slice(2) !== '0') params.t = c.slice(2);
     d = cmGet(params, start, site.base);
     for (i = 0; i < d.list.length; i++) items.push(cmVodItem(d.list[i], site));
     return {items: items, hasMore: p < Number(d.pagecount || 1)};
@@ -231,7 +220,7 @@ var plugin = {
     return out;
   },
   search: function (keyword, page, type, sourceId) {
-    var start = Date.now(), p = Math.max(1, Number(page) || 1), wd = cmTrim(keyword), site = cmSiteOf(sourceId ? String(sourceId) : String(storage.get('cm.cur') || ''), '');
+    var start = Date.now(), p = Math.max(1, Number(page) || 1), wd = cmTrim(keyword), site = cmSiteOf(sourceId ? String(sourceId) : '', '');
     if (!wd) throw new Error('请输入搜索关键词');
     var d = cmGet({ac: 'detail', wd: wd, pg: p, pagesize: CM_PAGE}, start, site.base), items = [], i;
     for (i = 0; i < d.list.length; i++) items.push(cmVodItem(d.list[i], site));

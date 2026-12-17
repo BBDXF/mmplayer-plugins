@@ -199,12 +199,24 @@ function lvLines(item, all) {
   return out;
 }
 var plugin = {
-  id: 'mm.video.live', name: 'IPTV 直播', version: '1.3.0', author: 'MMPlayerEx',
+  id: 'mm.video.live', name: 'IPTV 直播', version: '1.4.0', author: 'MMPlayerEx',
   description: '直播电视（IPTV）：内置四份 GitHub 持续更新的频道表（综合精选 / 央视卫视 / 精选目录 / 联通高清），按来源与分组浏览、频道名搜索；同名频道在多个来源 / 列表下重复出现时，它们是同一频道的不同线路——用播放器「线路」按钮切换（按流地址去重，当前频道排首位）；粘贴 M3U 地址可当频道表浏览，粘贴 m3u8 / ts 流地址直接播放，粘贴频道名直接定位；userVariables.url 可配置任意自定义 M3U 地址（设置后只用它）。频道表缓存 24 小时，拉取失败自动用旧缓存，raw.githubusercontent 不通时走 jsdelivr 镜像。怪癖：频道能否播放取决于网络——移动 / 联通 / IPv6 源在不同网络下互有胜负（部分频道需国内网络或 IPv6）；无 EPG / 回看；清晰度跟随流本身。',
   type: 'video',
   userVariables: [{key: 'url', name: '自定义 M3U 地址', hint: '留空使用内置源；填任意 M3U 直播列表地址（如 iptv-org 的国家列表），设置后只使用该源'}],
-  getRecommendCategories: function () {
-    var all = lvAll(Date.now()), cats = [], i, j, g, seen = {}, groups;
+  // With a sourceId (the host's source dropdown, see getSources) the categories are that list's groups; without one
+  // (old hosts) every list is a top-level entry with its groups as children.
+  getRecommendCategories: function (sourceId) {
+    var all = sourceId ? lvOne(String(sourceId), Date.now()) : lvAll(Date.now()), cats = [], i, j, g, seen = {}, groups;
+    if (sourceId) {
+      if (!all.length) return [];
+      if (!all[0].channels) throw new Error(all[0].error || '频道列表获取失败');
+      cats.push({id: all[0].src.id, name: '全部（' + all[0].channels.length + '）'});
+      for (j = 0; j < all[0].channels.length; j++) {
+        g = all[0].channels[j].group || '其他';
+        if (!seen[g]) {seen[g] = 1; cats.push({id: all[0].src.id + ':' + g, name: g});}
+      }
+      return cats;
+    }
     for (i = 0; i < all.length; i++) {
       if (!all[i].channels) {cats.push({id: all[i].src.id, name: all[i].src.name}); continue;}
       groups = [];
@@ -216,10 +228,12 @@ var plugin = {
     }
     return cats;
   },
-  recommend: function (page, category) {
+  recommend: function (page, category, sourceId) {
     var start = Date.now(), p = Math.max(1, Number(page) || 1);
-    var all = lvAll(start), c = String(category || ''), i, j, sid = c, grp = '', items, list, keys;
+    var c = String(category || ''), i, j, sid = c, grp = '', items, list, keys, all;
     if (c.indexOf(':') >= 0) {sid = c.slice(0, c.indexOf(':')); grp = c.slice(c.indexOf(':') + 1);}
+    if (!sid && sourceId) sid = String(sourceId);
+    all = lvOne(sid, start);
     for (i = 0; i < all.length; i++) {
       if (all[i].src.id !== sid) continue;
       if (!all[i].channels) throw new Error(all[i].error || '频道列表获取失败');
