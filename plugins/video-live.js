@@ -107,7 +107,7 @@ function lvAll(start) {
   return out;
 }
 function lvItem(srcId, idx, ch) {
-  return {id: srcId + ':' + idx, title: ch.name, artist: ch.group || '其他', artwork: ch.logo || '', duration: 0,
+  return {id: srcId + ':' + idx, title: ch.name, artist: ch.group || '其他', artwork: ch.logo || '', duration: 0, live: true,
     extra: {kind: 'live', url: ch.url, tvgName: ch.tvgName || '', group: ch.group || '其他'}};
 }
 function lvNorm(s) {return String(s == null ? '' : s).trim().toLowerCase();}
@@ -134,7 +134,7 @@ function lvLines(item, all) {
   return out;
 }
 var plugin = {
-  id: 'mm.video.live', name: 'IPTV 直播', version: '1.1.0', author: 'MMPlayerEx',
+  id: 'mm.video.live', name: 'IPTV 直播', version: '1.1.1', author: 'MMPlayerEx',
   description: '直播电视（IPTV）：内置 fanmingming 三份频道表（移动 ITV / 联通高清 / IPv6），按来源与分组浏览、频道名搜索；同名频道在多个来源 / 列表下重复出现时，它们是同一频道的不同线路——用播放器「线路」按钮切换（按流地址去重，当前频道排首位）；粘贴 M3U 地址可当频道表浏览，粘贴 m3u8 / ts 流地址直接播放，粘贴频道名直接定位；userVariables.url 可配置任意自定义 M3U 地址（设置后只用它）。频道表缓存 24 小时，拉取失败自动用旧缓存，raw.githubusercontent 不通时走 jsdelivr 镜像。怪癖：频道能否播放取决于网络——移动 / 联通 / IPv6 源在不同网络下互有胜负（部分频道需国内网络或 IPv6）；无 EPG / 回看；清晰度跟随流本身。',
   type: 'video',
   userVariables: [{key: 'url', name: '自定义 M3U 地址', hint: '留空使用内置源；填任意 M3U 直播列表地址（如 iptv-org 的国家列表），设置后只使用该源'}],
@@ -197,7 +197,7 @@ var plugin = {
       var title = seg;
       try {title = decodeURIComponent(seg);} catch (e) { /* keep raw */ }
       title = title.replace(/\.[A-Za-z0-9]+$/, '') || '直播流';
-      return {kind: 'song', song: {id: value, title: title, artist: '直播流', artwork: '', duration: 0,
+      return {kind: 'song', song: {id: value, title: title, artist: '直播流', artwork: '', duration: 0, live: true,
         extra: {kind: 'live', url: value}}};
     }
     // bare text: locate a channel by name across all sources
