@@ -23,7 +23,7 @@
 | `music-qqmusic.js` | `mm.music.qqmusic` | 音乐 | QQ 音乐搜索 / 播放 / 歌词，五档音质；可选 Cookie 解锁 VIP 与更高音质 | QQ 音乐 |
 | `music-radio-browser.js` | `mm.music.radio-browser` | 音乐 | Radio Browser 国际电台目录：推荐（按点击量热门台）+ 标签 / 国家分类浏览、按台名搜索；镜像自动故障转移 | Radio Browser API |
 | `music-radio-cn.js` | `mm.music.radio-cn` | 音乐 | 国内直播电台：蜻蜓 FM、喜马拉雅、云听 + Radio Browser 中国电台与央广静态流；按来源 / 省份 / 类别浏览 | 蜻蜓 FM、喜马拉雅、radio.cn |
-| `lrclib.js` | `mm.lyrics.lrclib` | 歌词 | LRCLIB 社区歌词库；时间轴 LRC 优先；无配置、无 Cookie | LRCLIB |
+| `lyrics-lrclib.js` | `mm.lyrics.lrclib` | 歌词 | LRCLIB 社区歌词库；时间轴 LRC 优先；无配置、无 Cookie | LRCLIB |
 | `lyrics-kuwo.js` | `mm.lyrics.kuwo` | 歌词 | 酷我歌词搜索；按 musicId 取时间轴歌词 | 酷我音乐 |
 | `lyrics-netease.js` | `mm.lyrics.netease` | 歌词 | 网易云歌词搜索；按歌曲 id 取时间轴 LRC 并合并翻译行 | 网易云音乐 |
 | `lyrics-qq.js` | `mm.lyrics.qq` | 歌词 | QQ 音乐歌词搜索；按歌曲 mid 取时间轴 LRC 并合并翻译行；可选 Cookie | QQ 音乐 |

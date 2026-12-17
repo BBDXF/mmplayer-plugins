@@ -23,7 +23,7 @@ Twenty-three plugins, each a **single self-contained `.js` file** — some porte
 | `music-qqmusic.js` | `mm.music.qqmusic` | music | QQ Music search / playback / lyrics in 5 quality tiers; optional cookie unlocks VIP & higher quality | QQ Music |
 | `music-radio-browser.js` | `mm.music.radio-browser` | music | Radio Browser international internet-radio directory; recommend (top-clicked stations) + browse by tag / country categories; search by station name; mirror auto-failover | Radio Browser API |
 | `music-radio-cn.js` | `mm.music.radio-cn` | music | China live radio: Qingting FM, Ximalaya, Yunting + Radio Browser China stations and CNR static streams; browse by source / province / genre | Qingting FM, Ximalaya, radio.cn |
-| `lrclib.js` | `mm.lyrics.lrclib` | lyrics | LRCLIB open community lyrics database; timed LRC preferred; no config, no cookie | LRCLIB |
+| `lyrics-lrclib.js` | `mm.lyrics.lrclib` | lyrics | LRCLIB open community lyrics database; timed LRC preferred; no config, no cookie | LRCLIB |
 | `lyrics-kuwo.js` | `mm.lyrics.kuwo` | lyrics | Kuwo lyric search by keyword; timed lyrics by musicId | Kuwo |
 | `lyrics-netease.js` | `mm.lyrics.netease` | lyrics | NetEase Cloud lyric search; timed LRC by song id with translated lines merged | NetEase Cloud Music |
 | `lyrics-qq.js` | `mm.lyrics.qq` | lyrics | QQ Music lyric search; timed LRC by song mid with translated lines merged; optional cookie | QQ Music |

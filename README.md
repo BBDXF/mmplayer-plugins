@@ -8,7 +8,7 @@
 | 插件 | id | 类型 | 说明 |
 |---|---|---|---|
 | `music-*.js` | `mm.music.*` | music | 继承自 MMPlayer 的音乐插件（18 个，含 `music-bilibili.js`） |
-| `lyrics-*.js`、`lrclib.js` | `mm.lyrics.*` | lyrics | 歌词源（4 个） |
+| `lyrics-*.js` | `mm.lyrics.*` | lyrics | 歌词源（4 个） |
 | `examples/demo-*.js` | `example.*` | music / video / lyrics | 三类插件的完整注释 demo（默认停用，不属于发布插件） |
 | `video-bilibili.js` | `mm.video.bilibili` | video | 哔哩哔哩视频：热门 / 分区排行 / 搜索 / BV·合集·收藏夹链接；DASH 画面流 + 音频流 |
 
