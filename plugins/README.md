@@ -1,6 +1,6 @@
 # Plugins
 
-Twenty-three plugins, each a **single self-contained `.js` file** — some ported from [andyplayer](https://github.com/), some new: 4 lyrics, 18 music, 1 video. Release packages do not include them; copy the files you want into `<dataDir>/plugins` (or `<exe dir>/plugins`).
+Twenty-four plugins, each a **single self-contained `.js` file** — some ported from [andyplayer](https://github.com/), some new: 4 lyrics, 18 music, 2 videos. Release packages do not include them; copy the files you want into `<dataDir>/plugins` (or `<exe dir>/plugins`).
 The plugin spec and examples are on the `main` branch: [PLUGIN-SPEC.md](https://github.com/BBDXF/mmplayer-plugins/blob/main/PLUGIN-SPEC.md).
 
 ## Lyrics
@@ -35,6 +35,7 @@ The plugin spec and examples are on the `main` branch: [PLUGIN-SPEC.md](https://
 | `music-radio-cn.js` | `mm.music.radio-cn` | music | China live radio: Qingting FM, Ximalaya, Yunting + Radio Browser China stations and CNR static streams; browse by source / province / genre | Qingting FM, Ximalaya, radio.cn |
 | `music-wikimedia.js` | `mm.music.wikimedia` | music | Wikimedia Commons public-domain / CC audio, often FLAC/OGG originals; MediaWiki API; anonymous | Wikimedia Commons |
 | `video-bilibili.js` | `mm.video.bilibili` | video | Bilibili videos: popular / category rankings / search, BV / season / favorites links; DASH picture + audio streams (external audio track) with quality choice; optional login cookie unlocks favorites & HD | Bilibili |
+| `video-invidious.js` | `mm.video.invidious` | video | YouTube via public Invidious instances: trending / popular / keyword search, watch / playlist link resolving; DASH picture + audio streams (external audio track) with quality tiers, muxed fallback, Piped last resort; instance failover with health memory, 45-min response cache | Invidious / Piped |
 
 ## Disclaimer
 
@@ -84,6 +85,7 @@ https://raw.githubusercontent.com/BBDXF/mmplayer-plugins/mmplayer-ex/plugins/mus
 https://raw.githubusercontent.com/BBDXF/mmplayer-plugins/mmplayer-ex/plugins/music-radio-cn.js
 https://raw.githubusercontent.com/BBDXF/mmplayer-plugins/mmplayer-ex/plugins/music-wikimedia.js
 https://raw.githubusercontent.com/BBDXF/mmplayer-plugins/mmplayer-ex/plugins/video-bilibili.js
+https://raw.githubusercontent.com/BBDXF/mmplayer-plugins/mmplayer-ex/plugins/video-invidious.js
 ```
 
 - Disable / remove: switch the plugin off in the app's plugin page, or delete the file.
