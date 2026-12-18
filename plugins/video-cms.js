@@ -175,9 +175,19 @@ function cmDetail(vid, start, site) {
   storage.set(key, {ts: Date.now(), vod: d.list[0]});
   return d.list[0];
 }
+function cmMime(u) {
+  var p = String(u).split(/[?#]/)[0].toLowerCase();
+  if (/\.m3u8$/.test(p)) return 'application/vnd.apple.mpegurl';
+  if (/\.mp4$/.test(p)) return 'video/mp4';
+  if (/\.flv$/.test(p)) return 'video/x-flv';
+  if (/\.ts$/.test(p)) return 'video/mp2t';
+  if (/\.mkv$/.test(p)) return 'video/x-matroska';
+  if (/\.webm$/.test(p)) return 'video/webm';
+  return '';
+}
 // ---- plugin ------------------------------------------------------------------------------------------
 var plugin = {
-  id: 'mm.video.cms', name: 'MacCMS 影视', version: '1.4.0', author: 'MMPlayerEx',
+  id: 'mm.video.cms', name: 'MacCMS 影视', version: '1.4.1', author: 'MMPlayerEx',
   description: 'MacCMS V10（苹果CMS）影视站：内置量子 / 非凡 / 电影天堂 / 光速 / 素博 / 暴风 / 极速资源站，每个站是独立的资源——在线页插件下拉旁的“站点”下拉用来切换，分类与关键词搜索都只作用于当前站；影片条目点开即播（自动选 m3u8 播放源），多集影片可从条目菜单「打开专辑」选集；播放器「线路」菜单列出本站的其他播放源；播放器的「换源」会在其他站点按片名搜索同名影片（不按 ID）；粘贴 m3u8 / mp4 / flv 流地址直接播放，粘贴影片详情页链接或影片 ID 直接打开。userVariables.url 可指向任意 MacCMS 站点（根地址或完整 provide/vod 接口地址，需在后台开启视频 API），填写后只用这一个站；mirrors 每行一个额外站点，排在内置之前。怪癖：播放地址是采集来的 m3u8 直链，部分 CDN 仅限国内网络；各站片库和影片 ID 不同，同一影片在不同站是不同条目；无播放记录 / 续播；无清晰度选择（跟随流本身）；分类与详情有缓存（6 小时 / 30 分钟）。',
   type: 'video',
   userVariables: [
