@@ -27,7 +27,7 @@
 | `video-invidious.js` | `mm.video.invidious` | 视频 | YouTube 视频：经 Invidious 公共实例热门 / 流行 / 关键词搜索，解析视频与播放列表链接；DASH 画面流 + 音频流（外挂音轨）多档清晰度，混合流兜底，Piped 接口救底；实例故障切换 + 健康记忆，设置可配自定义实例（优先尝试），大响应缓存 45 分钟 | Invidious / Piped |
 | `video-live.js` | `mm.video.live` | 视频 | IPTV 直播：内置四份 GitHub 持续更新的频道表（综合精选 / 央视卫视 / 精选目录 / 联通高清），按来源与分组浏览、频道名搜索；同名频道跨列表合并为同一频道的线路（播放器「线路」按钮切换）；粘贴 M3U 地址当频道表、m3u8 / ts 流地址直接播放、频道名直接定位；设置可配自定义 M3U 地址；频道表缓存 24 小时 + 旧缓存兜底 + jsdelivr 镜像 | fanmingming/live（GitHub） |
 | `video-cms.js` | `mm.video.cms` | 视频 | MacCMS V10 影视站：内置 7 个站（量子 / 非凡 / 电影天堂 / 光速 / 素博 / 暴风 / 极速），每个站是独立资源，在线页的站点下拉切换站点，分类浏览 + 关键词搜索（当前站）；条目 id 带站点；「线路」菜单列出本站播放源和其他站（按片名搜索匹配）；粘贴流地址、详情页链接或影片 ID 直接打开；设置可加额外站点 |
-| `video-tvbox.js` | `mm.video.tvbox` | 视频 | TVBox 盒子配置影视：读取 TVBox 配置 JSON（默认 gaotianliuyun/gao 的 0827，设置可换），只用其中 **type=1 的 MacCMS 站点**——纯 JSON 接口直接解析（协议同 video-cms）；配置里 type=3（csp_*）站点依赖其 Android spider jar，本插件**一律忽略、不运行任何第三方代码**（直播 / 豆瓣 / B 站等条目因此不可用）；站点下拉切换资源站、分类浏览 + 关键词搜索（当前站）、「线路」菜单列出本站播放源、「换源」按片名在其他站搜索；粘贴 m3u8 / mp4 直链直接播放 | gaotianliuyun/gao 配置及其 type=1 站点（随时变化） |
+| `video-tvbox.js` | `mm.video.tvbox` | 视频 | TVBox 盒子配置影视：读取 TVBox 配置 JSON（默认心魔 yw.json，20 个 MacCMS 站，设置可换），只用其中 **type=1 的 MacCMS 站点**——纯 JSON 接口直接解析（协议同 video-cms）；配置里 type=3（csp_*）站点依赖其 Android spider jar，本插件**一律忽略、不运行任何第三方代码**（直播 / 豆瓣 / B 站等条目因此不可用）；站点下拉切换资源站、分类浏览 + 关键词搜索（当前站）、「线路」菜单列出本站播放源、「换源」按片名在其他站搜索；粘贴 m3u8 / mp4 直链直接播放 | gaotianliuyun/gao 配置及其 type=1 站点（随时变化） |
 
 被聚合替代的单平台插件（netease / netease-ex / kuwo / kugou / qqmusic）和几个很少用的源（5sing、audius、ccmixter、fma、internetarchive、jamendo、wikimedia）已移到 `plugins/archive/`：不再出现在官方插件列表里，但用 URL 安装仍可使用。
 

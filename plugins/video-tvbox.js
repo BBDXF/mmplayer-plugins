@@ -22,7 +22,7 @@ var TB_PAGE = 20; // items per page handed to the host
 var TB_CFG_TTL = 21600000; // 6 h, TVBox configs change rarely
 var TB_CLASS_TTL = 21600000; // 6 h, categories change rarely
 var TB_DET_TTL = 1800000; // 30 min, vod detail (play urls are stable)
-var TB_DEF_CFG = 'https://gcore.jsdelivr.net/gh/gaotianliuyun/gao/0827.json'; // gaotianliuyun/gao @ tag 0827
+var TB_DEF_CFG = 'https://gcore.jsdelivr.net/gh/yw88075/tvbox/yw.json'; // 心魔 yw.json: 151 sites, 20 of them type=1 MacCMS
 function tbErr(e) {return String((e && e.message) || e);}
 function tbHost(u) {var m = String(u).match(/^https?:\/\/([^\/]+)/i); return m ? m[1] : String(u);}
 function tbScheme(u) {var m = String(u).match(/^(https?:)/i); return m ? m[1] : 'https:';}
@@ -258,10 +258,10 @@ function tbDetail(vid, start, site) {
 // ---- plugin ------------------------------------------------------------------------------------------
 var plugin = {
   id: 'mm.video.tvbox', name: 'TVBox 影视', version: '1.0.0', author: 'MMPlayerEx',
-  description: 'TVBox 盒子配置影视插件：读取 TVBox 配置 JSON（设置 configUrl，默认 gaotianliuyun/gao 的 0827），只使用其中 type=1 的 MacCMS（苹果CMS）站点——纯 JSON 接口，直接解析播放；配置里 type=3（csp_*）站点依赖附带的 Android spider jar，本插件不运行任何第三方代码，一律忽略（直播 / 豆瓣 / B 站等因此不可用）。在线页“站点”下拉切换配置里的资源站，分类与搜索只作用于当前站；影片点开即播（自动选 m3u8 线路），多集影片从条目菜单「打开专辑」选集；播放器「线路」菜单列出本站其他播放源；「换源」在其他站按片名搜索；粘贴 m3u8 / mp4 直链直接播放。怪癖：部分采集站仅限国内网络访问；各站片库与影片 ID 不同，同一影片在不同站是不同条目；无播放记录 / 续播；无清晰度选择；配置缓存 6 小时（拉取失败时用旧缓存），详情缓存 30 分钟。',
+  description: 'TVBox 盒子配置影视插件：读取 TVBox 配置 JSON（设置 configUrl，默认心魔 yw.json，20 个 MacCMS 站），只使用其中 type=1 的 MacCMS（苹果CMS）站点——纯 JSON 接口，直接解析播放；配置里 type=3（csp_*）站点依赖附带的 Android spider jar，本插件不运行任何第三方代码，一律忽略（直播 / 豆瓣 / B 站等因此不可用）。在线页“站点”下拉切换配置里的资源站，分类与搜索只作用于当前站；影片点开即播（自动选 m3u8 线路），多集影片从条目菜单「打开专辑」选集；播放器「线路」菜单列出本站其他播放源；「换源」在其他站按片名搜索；粘贴 m3u8 / mp4 直链直接播放。怪癖：部分采集站仅限国内网络访问；各站片库与影片 ID 不同，同一影片在不同站是不同条目；无播放记录 / 续播；无清晰度选择；配置缓存 6 小时（拉取失败时用旧缓存），详情缓存 30 分钟。',
   type: 'video',
   userVariables: [
-    {key: 'configUrl', name: 'TVBox 配置地址', hint: 'TVBox 盒子配置的 JSON 地址（含 sites 数组；默认 gaotianliuyun/gao 的 0827）。只读取其中 type=1 的 MacCMS 站点；type=3（spider jar）站点一律忽略'}
+    {key: 'configUrl', name: 'TVBox 配置地址', hint: 'TVBox 盒子配置的 JSON 地址（含 sites 数组；默认心魔 yw.json）。只读取其中 type=1 的 MacCMS 站点；type=3（spider jar）站点一律忽略'}
   ],
   // The host's source dropdown (getSources) picks the config site; its id arrives as the last
   // argument of getRecommendCategories / recommend / search. Categories: top-level types with
