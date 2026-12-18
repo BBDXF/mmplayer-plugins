@@ -15,6 +15,7 @@ MMPlayerEx 沿用 andyplayer 的单文件插件格式，并在其上加入 **视
 - 单个自包含的 ES5 脚本，定义全局 `var plugin = { ... }`；不能 `import`，不能依赖其他文件（公共辅助代码请直接合并进文件）。
 - 所有函数**同步**（返回 Promise 视为错误）；返回值必须可 JSON 序列化，最大 3 MB；单次调用最长 15 秒。
 - 可用对象：`http.get / http.post`、`storage`（按插件持久化）、`env`（用户配置，只读）、`crypto`（md5 / sha / hmac / aes / rsa）、`util`（hex / base64）、`console`。
+- `http.get(url, headers?, opts?)` / `http.post(url, body, headers?, opts?)`：`headers` 为键值对象；`opts` 可选 `followRedirects`（默认 true）、`timeoutMs`（上限 12000）、`encoding`（强制响应体字符集，如 `'gbk'`；缺省 / `'auto'` 为自动探测）。返回 `{status, headers, body, encoding}`：`body` 一律为 **UTF-8 字符串**——宿主自动把 GBK / GB18030 / BIG5 / UTF-16 等响应体转成 UTF-8（探测顺序：BOM → `Content-Type` 的 charset → 合法 UTF-8 直通 → 前 4 KB `<meta charset>` / `<?xml encoding>` 嗅探；探测不到或转换失败则原样返回），`encoding` 为实际使用的源字符集（空串 = 未转换）。老宿主不转换、`encoding` 字段缺失：需要时插件可显式传 `encoding` 自行兜底。
 - 出错一律 `throw new Error('可读的原因')`；宿主把 message 原样展示给用户。
 
 ## 2. 清单字段
@@ -152,6 +153,7 @@ getMediaSource: function (item, qualityId, lineId) {
 | `getLines` 线路按钮、`getMediaSource` 的 `lineId` | 已支持（按函数存在性检测，无新清单字段；不实现 `getLines` 的插件不显示线路按钮） |
 | 来源下拉与换源（`getSources`、`sourceId`、条目 `query`） | 已支持（在线页“站点 / 平台”下拉；右键菜单 / 播放栏“换源”，只换本次播放） |
 | 换源搜索种子（`getSearchSeeds`） | 已支持（按函数存在性检测，无新清单字段；未实现时只按 `query` / `title` 搜索） |
+| `http` 响应体字符集自动转换（§1） | 已支持（BOM / Content-Type / meta 嗅探 → UTF-8；`opts.encoding` 可强制；响应带 `encoding` 字段。老宿主不转换——GBK 站点会乱码） |
 | `getMediaSource` 的 `kind:'video'` / `audioUrl` 播放 | 规划中（本规范先行，插件可按此编写） |
 | `login` 网页登录取 Cookie | 暂不支持，请手动把 Cookie 粘贴到插件设置 |
 
