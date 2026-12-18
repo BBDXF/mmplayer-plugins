@@ -9,6 +9,9 @@ MMPlayerEx 沿用 andyplayer 的单文件插件格式，并在其上加入 **视
 > **v3 = v2 + 线路（lines）+ mirrors 约定**（§7）：新增可选函数 `getLines(item)` 与 `getMediaSource` 的第 3 参数 `lineId`，
 > 以及 key 为 `mirrors` 的 `userVariables` 约定。纯增量、**无新清单字段**：宿主按函数存在性检测能力，
 > 旧 v2 插件在新宿主照常工作，新插件在旧宿主上退化可用（线路按钮消失，默认线路照常播放）。
+>
+> **Hub 插件（§12）**也是纯增量：新增 `type:'hub'`（首页聚合插件）。不认识它的旧宿主拒绝加载 hub 插件（报类型错误），
+> 对其余插件无任何影响。
 
 ## 1. 文件与沙箱
 
@@ -24,13 +27,13 @@ MMPlayerEx 沿用 andyplayer 的单文件插件格式，并在其上加入 **视
 |---|---|---|
 | `id` | 是 | `mm.<type>.<name>`，如 `mm.video.bilibili`；匹配 `^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$`；全局唯一 |
 | `name` / `version` | 是 | 显示名（1–100）/ 版本（1–40） |
-| `type` | 是 | `music` \| `video` \| `lyrics`，决定出现在宿主的哪个分类 |
+| `type` | 是 | `music` \| `video` \| `lyrics` \| `hub`，决定出现在宿主的哪个分类；`hub` 为首页聚合插件（见 §12） |
 | `author` / `description` | 否 | 描述 ≤ 1000 字符：来源是什么、怎么配置、已知怪癖 |
 | `userVariables` | 否 | 设置表单：`[{key, name, hint?, secret?, multiline?}]`，用 `env.get(key)` 读取 |
 | `searchTypes` | 否 | 搜索类型，默认 `['song']`；有 `getAlbumInfo` 时宿主补 `album` |
 | `login` | 否 | `{type:'webview', url, cookieDomains:[...]}`：由宿主拉起网页登录并把 Cookie 写进 `userVariables.cookie`（宿主支持度见 §8） |
 
-文件命名：`music-<name>.js`、`video-<name>.js`、`lyrics-<name>.js`；`id` 与文件名一致。`capabilities` 由宿主按 `plugin` 上实际存在的函数自动生成，插件不要手写。
+文件命名：`music-<name>.js`、`video-<name>.js`、`lyrics-<name>.js`；`id` 与文件名一致。hub 插件建议 `<类别>-home.js` / `mm.<类别>.home`（如 `video-home.js` / `mm.video.home`）。`capabilities` 由宿主按 `plugin` 上实际存在的函数自动生成，插件不要手写。
 
 ## 3. 函数（`music` 与 `video` 相同）
 
@@ -154,6 +157,7 @@ getMediaSource: function (item, qualityId, lineId) {
 | 来源下拉与换源（`getSources`、`sourceId`、条目 `query`） | 已支持（在线页“站点 / 平台”下拉；右键菜单 / 播放栏“换源”，只换本次播放） |
 | 换源搜索种子（`getSearchSeeds`） | 已支持（按函数存在性检测，无新清单字段；未实现时只按 `query` / `title` 搜索） |
 | `http` 响应体字符集自动转换（§1） | 已支持（BOM / Content-Type / meta 嗅探 → UTF-8；`opts.encoding` 可强制；响应带 `encoding` 字段。老宿主不转换——GBK 站点会乱码） |
+| hub 插件（§12：首页 + 跨插件桥接） | 已支持（在线页 hub chips 显示首页；`plugins.list` / `plugins.call` 桥接仅 hub 沙箱可见） |
 | `getMediaSource` 的 `kind:'video'` / `audioUrl` 播放 | 规划中（本规范先行，插件可按此编写） |
 | `login` 网页登录取 Cookie | 暂不支持，请手动把 Cookie 粘贴到插件设置 |
 
@@ -199,3 +203,73 @@ getMediaSource: function (item, qualityId, lineId) {
 | `getMediaSource(item, qualityId, lineId?)` | `{url, kind?, audioUrl?, headers?, backupUrls?, line?, quality?, mime?}` |
 | `searchLyrics({keyword,title,artist,durationMs})` | `[{id, title, artist, album?, durationMs?}]` |
 | `getLyricById(id)` / `getLyric(item)` | LRC 文本（`getLyric` 可返回 `null`） |
+
+## 12. Hub 插件（`type:'hub'`，首页）
+
+`type:'hub'` 插件是**首页插件**：自身不提供内容源，而是把其他插件的内容聚合成首页，并做跨插件聚合搜索。
+纯增量：不认识 `hub` 类型的旧宿主拒绝加载（报 `plugin.type` 错误），不影响其他插件。
+
+### 12.1 接口
+
+| 函数 | 用途 |
+|---|---|
+| `getHome()` | 首页：`{sections: [{id, title, items: [{id, title, sub, artwork, tag, action}]}]}`。section ≤ 12、每 section 条目 ≤ 30（宿主截断）；`action` 是不透明 JSON，点击时原样传给 `homeAction` |
+| `homeAction(action)` | 接收条目的 `action`，返回**指令**（§12.3），宿主执行 |
+| `search(keyword, page, type)` | 可选：聚合搜索——经桥接 fan-out 到多个常规插件，合并结果；每个条目 / 合集必须带 `extra.plugin`（§12.4） |
+
+- 所有函数同步（§1 同样适用）；单次调用 15 秒预算，**桥接子调用共享同一预算**（§12.2）。
+- hub 不出现在分类的来源下拉里；`getRecommendCategories` / `recommend` / `getAlbumInfo` 等对 hub 无效（实现了也被忽略；`search` 例外，用于聚合搜索）。
+
+### 12.2 桥接：`plugins` 对象（仅 hub 沙箱可见）
+
+hub 插件的沙箱里多一个 `plugins` 对象（常规插件看不到，常规插件沙箱不变）：
+
+| 方法 | 说明 |
+|---|---|
+| `plugins.list()` | 当前已打开的常规插件快照：`[{id, type, name, version}]`（不含其他 hub 与未打开的） |
+| `plugins.call(id, fn, argsJson?)` | **同步**调用常规插件的公开 API，返回其 JSON 结果；`argsJson` 为参数数组的 JSON 字符串（缺省 `'[]'`） |
+
+宿主强制的限制：
+
+- `fn` 白名单：`getSources` `getRecommendCategories` `recommend` `search` `getMediaSource` `getAlbumInfo` `getLines` `getQualities` `resolveUrl` `getSearchSeeds`。
+- 只能 hub → 常规，**1 跳封顶**：不能调另一个 hub，也不能调自己。
+- 参数 ≤ 1 MB；结果 ≤ 3 MB（同 §1）。
+- **env / storage 不跨桥**：目标插件用自己的配置与存储在本地运行，只有 JSON 结果返回——Cookie 等私密数据不经过 hub。
+- 子调用等待受 hub 当前调用的剩余预算限制；超时 / 目标不可用只让这一次 `plugins.call` throw（可 catch），fan-out 的其余部分照常继续。
+
+**预算提示**：桥接调用与 hub 自身 JS 共享同一个 15 秒预算，且 fan-out 是串行的。请按“先快后慢”排序，
+并在每个子调用前用 `Date.now()` 检查剩余时间、超时即跳过未完成的来源——否则预算耗在慢来源上时整个调用都会失败。
+
+### 12.3 指令（`homeAction` 的返回值）
+
+| 指令 | 宿主行为 |
+|---|---|
+| `{play: {plugin, song}}` | 立即播放 `plugin` 的 `song`（切到“正在播放”页） |
+| `{album: {plugin, album}}` | 打开 `album` 的详情 / 选集页（线路 + 分集一次列出） |
+| `{video: {plugin, song}}` | 视频条目：`song.albumRef` 是有效合集 → 打开详情页；否则立即播放 |
+| `{search: "关键词"}` | 用该关键词执行聚合搜索 |
+| `{text: "消息"}` | 仅显示消息（不导航） |
+
+`plugin` 可省略（缺省为 hub 自身）。字段不全 / 不认识的指令被宿主忽略。
+
+### 12.4 聚合搜索与 `extra.plugin`
+
+hub 的 `search` fan-out 到多个插件并合并。返回的每个条目（及合集）必须带 **`extra.plugin` = 实际所属插件的 id**：
+宿主据此构建可播放 Track、打开合集详情（播放 / 音质 / 线路都走源插件）。缺 `extra.plugin` 的条目归 hub 自身（通常不可播——请避免）。
+跨来源去重由 hub 负责（如按 标题 + 歌手）；`hasMore` 取各来源的或。
+
+### 12.5 宿主行为（MMPlayerEx）
+
+- 在线页为每个启用的 hub 显示一个 chip（用 hub 的 `name`），排在 音乐 / 视频 / 歌词 chips 之前；
+  首次使用（无存储选择）默认打开第一个 hub 的首页。
+- hub 模式：搜索框为空时显示 `getHome()` 的分区（分区标题 + 条目行，带封面 / 副标题 / 标签，点击 → `homeAction`）；
+  搜索框有关键词时显示聚合搜索结果（共享歌曲表，行激活与来源插件行为一致）。
+- 点 音乐 / 视频 / 歌词 chip 退出 hub 模式，回到按来源浏览。
+- 信任模型：hub 只编排常规插件本来就要暴露的公开 API；hub 与目标插件都由用户自行安装，与普通插件相同。
+
+### 12.6 编写建议
+
+- `getHome()` 的每个分区独立 try/catch：单个来源失败跳过该分区而不是整个首页；全部失败时 throw 可读错误。
+- `action` 自描述（生成指令所需数据一次带全），`homeAction` 无需重新联网取数。
+- 参考实现（`mmplayer-ex` 分支）：`video-home.js`（豆瓣热播 + TVBox 站点推荐 + B 站热门 + 跨站聚合搜索）、
+  `music-home.js`（歌单推荐 + B 站音乐 + 电台 + 跨源聚合搜索）。
