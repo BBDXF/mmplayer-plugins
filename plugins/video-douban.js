@@ -150,8 +150,8 @@ function dbFind(title, start) {
 }
 // The plugin ------------------------------------------------------------------------------------
 var plugin = {
-  id: 'mm.video.douban', name: '豆瓣榜单', version: '1.0.0', author: 'MMPlayerEx',
-  description: '豆瓣榜单影视插件：分类=电影（热门/华语/欧美/动画/高分/经典）与剧集（热门/美剧/英剧/日剧/韩剧/综艺），条目带豆瓣评分与海报；点开影片自动在内置的 7 个 MacCMS 资源站（量子/非凡/电影天堂/光速/素博/暴风/极速）按片名搜索并播放第一个可直接播放的 m3u8/mp4 直链，多集影片可「打开专辑」选集；搜索框=豆瓣检索。怪癖：豆瓣接口为非官方 JSON 接口，可能限流或变动；播放依赖资源站（多数仅限国内网络）；直接播放命中的第一集，换集用专辑；只播直链，只有网页播放地址的影片会提示（此类影片请用 TVBox 影视插件）；无播放记录 / 续播 / 清晰度选择；榜单缓存 6 小时，片名匹配缓存 30 分钟。',
+  id: 'mm.video.douban', name: '豆瓣榜单', version: '1.1.0', author: 'MMPlayerEx',
+  description: '豆瓣榜单影视插件：分类=电影（热门/华语/欧美/动画/高分/经典）与剧集（热门/美剧/英剧/日剧/韩剧/综艺），条目带豆瓣评分与海报；点开影片自动在内置的 7 个 MacCMS 资源站（量子/非凡/电影天堂/光速/素博/暴风/极速）按片名搜索并播放第一个可直接播放的 m3u8/mp4 直链，多集影片可「打开专辑」选集；搜索框=豆瓣检索；「换源」按片名搜索，找不到时自动改试去掉季号 / 年份的片名变体。怪癖：豆瓣接口为非官方 JSON 接口，可能限流或变动；播放依赖资源站（多数仅限国内网络）；直接播放命中的第一集，换集用专辑；只播直链，只有网页播放地址的影片会提示（此类影片请用 TVBox 影视插件）；无播放记录 / 续播 / 清晰度选择；榜单缓存 6 小时，片名匹配缓存 30 分钟。',
   type: 'video',
   userVariables: [],
   // Two top categories; picking a top shows its 热门 list, children are the other verified tags.
@@ -222,6 +222,22 @@ var plugin = {
       if (e2.length && dbIsStream(e2[s2].eps[0].url)) res.backupUrls.push(e2[s2].eps[0].url);
     }
     return res;
+  },
+  // Spec v3.1 search seeds: deterministic title variants the host's 换源 tries after the plain
+  // title (douban "庆余年 第一季" -> "庆余年"; english "Show S02 (2024)" -> "Show S02" -> "Show").
+  // Pure string transforms, no network.
+  getSearchSeeds: function (item) {
+    var ex = (item && item.extra) || {}, t = dbTrim(ex.title || (item && item.title) || ''), out = [], v = t, prev;
+    if (!t) return [];
+    do { // peel season / S02 / (year) / year suffixes until stable, keep the intermediates
+      prev = v;
+      v = v.replace(/\s*第[0-9一二三四五六七八九十百]+[季部]\s*$/, '');
+      v = v.replace(/\s*[Ss]\d{1,2}\s*$/, '');
+      v = v.replace(/\s*[（(]\s*\d{4}\s*[)）]\s*$/, '');
+      v = v.replace(/\s*20\d{2}\s*$/, '');
+      if (v && v !== t && out.indexOf(v) < 0) out.push(v);
+    } while (v !== prev);
+    return out.slice(0, 3);
   },
   // Episodes of the first site that matches the title (direct-stream line preferred).
   getAlbumInfo: function (album, page) {
