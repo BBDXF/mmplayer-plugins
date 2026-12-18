@@ -530,7 +530,8 @@ function xbLoad(site, start) {
   storage.set(key, {cfg: cfg.url, ext: site.ext, ts: Date.now(), rule: rule});
   return rule;
 }
-// One page request with the rule's headers + Referer home; body as text (utf-8 sites only).
+// One page request with the rule's headers + Referer home; body as text (the host converts
+// GBK / GB18030 / BIG5 / UTF-16 responses to UTF-8 -- spec v3 §1 -- so every site works).
 function xbFetch(rule, url, start, cap) {
   var left = TB_BUDGET - (Date.now() - start) - 500, h = {}, k, r;
   if (left < 1500) throw new Error('XBPQ 站点超时：' + rule.home);
@@ -725,8 +726,8 @@ function tbDetail(vid, start, site) {
 }
 // ---- plugin ------------------------------------------------------------------------------------------
 var plugin = {
-  id: 'mm.video.tvbox', name: 'TVBox 影视', version: '1.2.0', author: 'MMPlayerEx',
-  description: 'TVBox 盒子配置影视插件：读取 TVBox 配置 JSON（设置 configUrl，默认心魔 yw.json），使用其中两类站点——type=1 的 MacCMS（苹果CMS）站（纯 JSON 接口）和 csp_XBPQ 规则站（声明式文本规则，本地解释，不运行任何第三方代码；其他 type=3 站点依赖 Android spider jar，仍一律忽略，直播 / 豆瓣 / B 站等因此不可用）。播放地址不是直链时，自动依次尝试：XBPQ 规则的嗅探词提取 → 配置里的解析器（parses：JSON 解析接口 + 网页正则提取 + 302 直连；JS 驱动的解析页可能失败）。在线页“站点”下拉切换配置里的资源站，分类与搜索只作用于当前站；影片点开即播（自动选线路），多集影片从条目菜单「打开专辑」选集；播放器「线路」菜单列出本站其他播放源；「换源」在其他站按片名搜索；粘贴 m3u8 / mp4 直链或可解析的播放页直接播放。怪癖：部分采集站仅限国内网络访问，XBPQ 站点仅支持 UTF-8 页面；各站片库与影片 ID 不同，同一影片在不同站是不同条目；无播放记录 / 续播；无清晰度选择；配置与规则缓存 6 小时（拉取失败时用旧缓存），详情缓存 30 分钟。',
+  id: 'mm.video.tvbox', name: 'TVBox 影视', version: '1.2.1', author: 'MMPlayerEx',
+  description: 'TVBox 盒子配置影视插件：读取 TVBox 配置 JSON（设置 configUrl，默认心魔 yw.json），使用其中两类站点——type=1 的 MacCMS（苹果CMS）站（纯 JSON 接口）和 csp_XBPQ 规则站（声明式文本规则，本地解释，不运行任何第三方代码；其他 type=3 站点依赖 Android spider jar，仍一律忽略，直播 / 豆瓣 / B 站等因此不可用）。播放地址不是直链时，自动依次尝试：XBPQ 规则的嗅探词提取 → 配置里的解析器（parses：JSON 解析接口 + 网页正则提取 + 302 直连；JS 驱动的解析页可能失败）。在线页“站点”下拉切换配置里的资源站，分类与搜索只作用于当前站；影片点开即播（自动选线路），多集影片从条目菜单「打开专辑」选集；播放器「线路」菜单列出本站其他播放源；「换源」在其他站按片名搜索；粘贴 m3u8 / mp4 直链或可解析的播放页直接播放。怪癖：部分采集站仅限国内网络访问；GBK / GB18030 / BIG5 页面由宿主自动转 UTF-8（老宿主不转换，会乱码）；各站片库与影片 ID 不同，同一影片在不同站是不同条目；无播放记录 / 续播；无清晰度选择；配置与规则缓存 6 小时（拉取失败时用旧缓存），详情缓存 30 分钟。',
   type: 'video',
   userVariables: [
     {key: 'configUrl', name: 'TVBox 配置地址', hint: 'TVBox 盒子配置的 JSON 地址（含 sites 数组；默认心魔 yw.json）。使用其中 type=1 的 MacCMS 站点与 csp_XBPQ 规则站（规则文件相对配置地址解析）；其他 type=3（spider jar / drpy）站点一律忽略'}
