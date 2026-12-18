@@ -49,6 +49,31 @@ function tbCachedSites() {
   var c = storage.get('tbv:cfg');
   return (c && c.url === tbCfgUrl() && Array.isArray(c.sites)) ? c.sites : [];
 }
+// TVBox configs in the wild are not strict JSON: // and /* */ comments and trailing commas are
+// common (TVBox's own parser tolerates them, e.g. the gaotianliuyun 0826 config). Strip them
+// outside string literals before parsing; URL "//" inside strings is untouched.
+function tbStrip(s) {
+  s = String(s);
+  var out = '', i = 0, n = s.length, inStr = false, esc = false, c, j;
+  while (i < n) {
+    c = s.charAt(i);
+    if (inStr) {
+      out += c;
+      if (esc) esc = false; else if (c === '\\') esc = true; else if (c === '"') inStr = false;
+      i++; continue;
+    }
+    if (c === '"') {inStr = true; out += c; i++; continue;}
+    if (c === '/' && s.charAt(i + 1) === '/') {while (i < n && s.charAt(i) !== '\n') i++; continue;}
+    if (c === '/' && s.charAt(i + 1) === '*') {i += 2; while (i < n && !(s.charAt(i) === '*' && s.charAt(i + 1) === '/')) i++; i += 2; continue;}
+    if (c === ',') {
+      j = i + 1;
+      while (j < n && /\s/.test(s.charAt(j))) j++;
+      if (j < n && (s.charAt(j) === '}' || s.charAt(j) === ']')) {i++; continue;} // trailing comma
+    }
+    out += c; i++;
+  }
+  return out;
+}
 // Stable, host-safe site key: keep [A-Za-z0-9_-], else hash the original (CJK keys like 暴風).
 function tbKey(raw, i, seen) {
   raw = tbTrim(raw);
@@ -74,7 +99,7 @@ function tbLoadCfg(start, cap) {
   try {
     r = http.get(url, {'User-Agent': TB_UA, Accept: '*/*'}, {timeoutMs: Math.min(cap || TB_TIMEOUT, left)});
     if (r.status !== 200) throw new Error('HTTP ' + r.status);
-    d = JSON.parse(String(r.body).replace(/^\uFEFF/, ''));
+    d = JSON.parse(tbStrip(String(r.body).replace(/^\uFEFF/, '')));
   } catch (e) {
     if (c && Array.isArray(c.sites)) {console.warn('TVBox 配置不可用，使用旧缓存：' + tbErr(e)); return c.sites;}
     throw new Error('TVBox 配置不可用（' + tbHost(url) + '）：' + tbErr(e));
