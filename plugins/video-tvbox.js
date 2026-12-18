@@ -14,9 +14,16 @@
 // 线路 button switches them via the lineId parameter of getMediaSource. The album (and the
 // albumRef of an item) lists the preferred line's episodes only; other lines stay reachable
 // as lines and as backupUrls (helps old hosts).
+// Parse chain (v1.1): when a play url is not a direct stream, the config's "parses" array is
+// tried in order (FongMi ParseJob semantics): type 1 = JSON api {"url"|"data.url", ua/referer/
+// cookie} -- fully supported; type 0 = WebView sniffing in FongMi, here fetched as html/text and
+// regex-extracted (works for jx sites embedding the m3u8 in plain html, fails silently for
+// js-driven ones); type 2/3/4 need the config's jar -- never run. Redirect straight to a stream
+// is caught with followRedirects:false + Location.
 // Simple version: no cookie / 播放记录, no quality tiers, no site auth, no spider / rules.
 var TB_BUDGET = 14000; // total per-call budget; the host aborts a call at 15 s wall clock
 var TB_TIMEOUT = 9000; // per-request cap (resource sites answer in ~1 s)
+var TB_PX_TMO = 3500; // per-parser cap inside the parse chain (dead jx sites time out fast)
 var TB_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 var TB_PAGE = 20; // items per page handed to the host
 var TB_CFG_TTL = 21600000; // 6 h, TVBox configs change rarely
@@ -87,21 +94,22 @@ function tbKey(raw, i, seen) {
 // Fetch + parse a TVBox config (cached 6 h per url; a stale cache is used -- warned -- when the
 // fetch fails). Only type 1 sites survive: they are plain MacCMS JSON APIs; type 3 (csp_* /
 // spider jar) sites need third-party Android code and are dropped. Sites sharing one api are
-// de-duplicated (first key wins).
-function tbLoadCfg(start, cap) {
+// de-duplicated (first key wins). The "parses" array (jx parse APIs, v1.1) is normalized and
+// cached alongside (cache tag pv:2 -- older caches re-fetch once).
+function tbFetchCfg(start, cap) {
   var url = tbCfgUrl(), c = storage.get('tbv:cfg'), left = TB_BUDGET - (Date.now() - start) - 600;
-  if (c && c.url === url && Array.isArray(c.sites) && Date.now() - (Number(c.ts) || 0) < TB_CFG_TTL) return c.sites;
+  if (c && c.url === url && Array.isArray(c.sites) && c.pv === 2 && Date.now() - (Number(c.ts) || 0) < TB_CFG_TTL) return c;
   if (left < 2500) {
-    if (c && Array.isArray(c.sites)) {console.warn('TVBox 配置加载超时，使用旧缓存'); return c.sites;}
+    if (c && Array.isArray(c.sites)) {console.warn('TVBox 配置加载超时，使用旧缓存'); return c;}
     throw new Error('TVBox 配置加载超时：' + tbHost(url));
   }
-  var r, d, sites = [], i, s, api, seen = {}, bases = {};
+  var r, d, sites = [], parses = [], i, s, api, seen = {}, bases = {}, fl;
   try {
     r = http.get(url, {'User-Agent': TB_UA, Accept: '*/*'}, {timeoutMs: Math.min(cap || TB_TIMEOUT, left)});
     if (r.status !== 200) throw new Error('HTTP ' + r.status);
     d = JSON.parse(tbStrip(String(r.body).replace(/^\uFEFF/, '')));
   } catch (e) {
-    if (c && Array.isArray(c.sites)) {console.warn('TVBox 配置不可用，使用旧缓存：' + tbErr(e)); return c.sites;}
+    if (c && Array.isArray(c.sites)) {console.warn('TVBox 配置不可用，使用旧缓存：' + tbErr(e)); return c;}
     throw new Error('TVBox 配置不可用（' + tbHost(url) + '）：' + tbErr(e));
   }
   if (!d || !Array.isArray(d.sites)) throw new Error('配置缺少 sites 数组：' + tbHost(url));
@@ -111,16 +119,38 @@ function tbLoadCfg(start, cap) {
     api = tbNorm(tbTrim(s.api || ''));
     if (!/^https?:\/\//i.test(api) || bases[api]) continue;
     bases[api] = 1;
+    fl = s.flags;
+    if (typeof fl === 'string') fl = fl.split(',');
     sites.push({
       key: tbKey(s.key || s.name, i, seen),
       name: tbTrim(s.name) || tbTrim(s.key) || ('站点 ' + (i + 1)),
       base: api,
-      searchable: !(s.searchable === 0 || s.searchable === '0' || s.searchable === false)
+      searchable: !(s.searchable === 0 || s.searchable === '0' || s.searchable === false),
+      flags: (Array.isArray(fl) ? fl : []).map(function (x) {return tbTrim(x).toLowerCase();}).filter(Boolean)
+    });
+  }
+  var pl = Array.isArray(d.parses) ? d.parses : [];
+  for (i = 0; i < pl.length; i++) {
+    s = pl[i];
+    if (!s || !/^https?:\/\//i.test(tbTrim(s.url))) continue;
+    fl = s.ext && s.ext.flag;
+    if (typeof fl === 'string') fl = fl.split(',');
+    parses.push({
+      name: tbTrim(s.name) || ('解析' + (i + 1)),
+      type: Number(s.type) === 1 ? 1 : 0, // 0 = web page, 1 = json api (FongMi); 2/3/4 need the jar
+      url: tbTrim(s.url),
+      flag: (Array.isArray(fl) ? fl : []).map(function (x) {return tbTrim(x).toLowerCase();}).filter(Boolean)
     });
   }
   if (!sites.length) throw new Error('配置里没有 type=1（MacCMS）站点：' + tbHost(url));
-  storage.set('tbv:cfg', {url: url, ts: Date.now(), sites: sites});
-  return sites;
+  var out = {url: url, ts: Date.now(), pv: 2, sites: sites, parses: parses};
+  storage.set('tbv:cfg', out);
+  return out;
+}
+function tbLoadCfg(start, cap) {return tbFetchCfg(start, cap).sites;}
+// Parse APIs of the current config ([] when none / config unreachable -- the chain degrades).
+function tbCfgParses(start) {
+  try {var p = tbFetchCfg(start, 3000).parses; return Array.isArray(p) ? p : [];} catch (e) {return [];}
 }
 // key -> site. Unknown / empty keys fall back to the base carried by the item (ex.base), else the
 // first site of the current config (a changed config key then degrades to "play on the first site").
@@ -235,6 +265,120 @@ function tbMime(u) {
   if (/\.webm$/.test(p)) return 'video/webm';
   return '';
 }
+// ---- parse chain (config "parses" / jx) -------------------------------------------------------------------
+function tbIsStream(u) {return /^https?:\/\//i.test(String(u)) && /\.(m3u8|ts|flv|mp4|mkv|webm|mov)([?#]|$)/i.test(String(u).split(/[?#]/)[0]);}
+function tbHeader(hs, name) {
+  var k;
+  if (!hs) return '';
+  for (k in hs) if (Object.prototype.hasOwnProperty.call(hs, k) && String(k).toLowerCase() === name) return String(hs[k]);
+  return '';
+}
+// Resolve a possibly-relative url (302 Location, json value, html-extracted) against a base.
+function tbAbs(u, base) {
+  u = tbTrim(u);
+  if (!u) return '';
+  if (/^https?:\/\//i.test(u)) return u;
+  if (u.indexOf('//') === 0) return tbScheme(base) + u;
+  if (u.charAt(0) === '/') return tbOriginOf(base) + u;
+  return String(base).split(/[?#]/)[0].replace(/\/[^\/]*$/, '') + '/' + u;
+}
+// First plausible stream url hidden in an html / text body (jx pages that embed the m3u8).
+function tbExtract(body) {
+  var m = String(body).match(/(?:https?:)?\/\/[^"'<>\s\\()]+?\.(?:m3u8|mp4|flv|ts|mkv|webm|mov)(?:\?[^"'<>\s\\()]*)?/gi), i;
+  if (!m) return '';
+  for (i = 0; i < m.length; i++) if (/^https:/i.test(m[i])) return m[i]; // https before protocol-relative
+  return m[0];
+}
+// FongMi readJsonResult: "url", then "data.url"; a few common aliases added (harmless superset).
+function tbJsonCand(o) {
+  if (!o || typeof o !== 'object') return '';
+  var d = (o.data && typeof o.data === 'object') ? o.data : null;
+  var cands = [o.url, d && d.url, o.parse, d && d.parse, typeof o.data === 'string' ? o.data : ''], i, c;
+  for (i = 0; i < cands.length; i++) {
+    c = tbTrim(cands[i]);
+    if (/^https?:\/\//i.test(c)) return c;
+  }
+  return '';
+}
+// FongMi getHeader: the json may carry ua / referer / cookie for the resulting stream request.
+function tbJsonHeaders(o) {
+  var h = {}, k, low, v;
+  if (!o || typeof o !== 'object') return h;
+  for (k in o) {
+    if (!Object.prototype.hasOwnProperty.call(o, k)) continue;
+    low = String(k).toLowerCase(); v = o[k];
+    if (typeof v !== 'string' || !v) continue;
+    if (low === 'user-agent' || low === 'ua') h['User-Agent'] = v;
+    else if (low === 'referer' || low === 'referrer') h.Referer = v;
+    else if (low === 'cookie') h.Cookie = v;
+  }
+  return h;
+}
+// One parser against one target -> {url, from, headers} (url may still be a page; the chain
+// decides) or null. Request = parser.url + target, percent-encoded first, raw concatenation
+// (FongMi's own form) as fallback. followRedirects:false so a 302 straight to the stream is
+// caught via Location instead of downloading media bytes.
+function tbParseOne(pr, target, start) {
+  var variants = [encodeURIComponent(target), target], vi, r, body, cand, o, ct;
+  for (vi = 0; vi < variants.length; vi++) {
+    var left = TB_BUDGET - (Date.now() - start) - 700;
+    if (left < (vi ? 2400 : 1200)) break;
+    var reqUrl = pr.url + variants[vi];
+    try {
+      r = http.get(reqUrl, {'User-Agent': TB_UA, Accept: '*/*'}, {timeoutMs: Math.min(vi ? 2000 : TB_PX_TMO, left), followRedirects: false});
+    } catch (e) {
+      if (/timed out/i.test(tbErr(e))) throw e; // host deadline: abort the whole chain
+      continue;
+    }
+    if (r.status >= 300 && r.status < 400) {
+      cand = tbAbs(tbHeader(r.headers, 'location'), pr.url);
+      if (cand && tbIsStream(cand)) return {url: cand, from: pr.name, headers: {}};
+      continue;
+    }
+    if (r.status !== 200) continue;
+    ct = (tbHeader(r.headers, 'content-type') || '').toLowerCase();
+    // media / playlist served AT the parser url itself: the player re-requests it (redirects and
+    // headers included) -- no stream extension to detect, so flag it for the chain.
+    if (/^(video\/|application\/octet-stream)/.test(ct)) return {url: reqUrl, from: pr.name, headers: {}, stream: true};
+    body = String(r.body || '');
+    if (/^\s*#EXTM3U/.test(body)) return {url: reqUrl, from: pr.name, headers: {}, stream: true};
+    try {
+      o = JSON.parse(body.replace(/^\uFEFF/, ''));
+      cand = tbJsonCand(o);
+      if (cand) return {url: tbAbs(cand, pr.url), from: pr.name, headers: tbJsonHeaders(o)};
+    } catch (e) { /* not json */ }
+    var t2 = tbTrim(body);
+    if (/^https?:\/\/\S+$/i.test(t2) && t2.length < 2000) return {url: tbAbs(t2, pr.url), from: pr.name, headers: {}}; // plain-url body
+    cand = tbExtract(body);
+    if (cand) return {url: tbAbs(cand.replace(/&amp;/g, '&'), pr.url), from: pr.name, headers: {}};
+  }
+  return null;
+}
+// Try the config's parsers, in order, until one yields a playable stream. Parsers whose ext.flag
+// names platforms are only tried for sites carrying a matching flag (FongMi parity; plain MacCMS
+// sites carry none, so those parsers are skipped). A parser answering with another page recurses
+// (bounded) through the chain.
+function tbParseChain(target, start, flags, depth) {
+  var prs = tbCfgParses(start), i, pr, res, j, hit;
+  depth = depth || 0;
+  if (!prs.length || depth > 2) return null;
+  for (i = 0; i < prs.length; i++) {
+    if (TB_BUDGET - (Date.now() - start) < 2400) break;
+    pr = prs[i];
+    if (pr.flag.length) {
+      hit = false;
+      for (j = 0; j < pr.flag.length && !hit; j++) if (flags && flags.indexOf(pr.flag[j]) >= 0) hit = true;
+      if (!hit) continue;
+    }
+    res = tbParseOne(pr, target, start);
+    if (!res) continue;
+    console.log('TVBox 解析：' + pr.name + ' → ' + tbHost(res.url));
+    if (res.stream || tbIsStream(res.url)) return res;
+    res = tbParseChain(res.url, start, flags, depth + 1); // still a page: try the others on it
+    if (res) return res;
+  }
+  return null;
+}
 // ---- site data ---------------------------------------------------------------------------------------
 // Class tree from ac=list (cached 6 h per site). cap = request timeout; failure -> [].
 function tbClasses(site, start, cap) {
@@ -257,8 +401,8 @@ function tbDetail(vid, start, site) {
 }
 // ---- plugin ------------------------------------------------------------------------------------------
 var plugin = {
-  id: 'mm.video.tvbox', name: 'TVBox 影视', version: '1.0.0', author: 'MMPlayerEx',
-  description: 'TVBox 盒子配置影视插件：读取 TVBox 配置 JSON（设置 configUrl，默认心魔 yw.json，20 个 MacCMS 站），只使用其中 type=1 的 MacCMS（苹果CMS）站点——纯 JSON 接口，直接解析播放；配置里 type=3（csp_*）站点依赖附带的 Android spider jar，本插件不运行任何第三方代码，一律忽略（直播 / 豆瓣 / B 站等因此不可用）。在线页“站点”下拉切换配置里的资源站，分类与搜索只作用于当前站；影片点开即播（自动选 m3u8 线路），多集影片从条目菜单「打开专辑」选集；播放器「线路」菜单列出本站其他播放源；「换源」在其他站按片名搜索；粘贴 m3u8 / mp4 直链直接播放。怪癖：部分采集站仅限国内网络访问；各站片库与影片 ID 不同，同一影片在不同站是不同条目；无播放记录 / 续播；无清晰度选择；配置缓存 6 小时（拉取失败时用旧缓存），详情缓存 30 分钟。',
+  id: 'mm.video.tvbox', name: 'TVBox 影视', version: '1.1.0', author: 'MMPlayerEx',
+  description: 'TVBox 盒子配置影视插件：读取 TVBox 配置 JSON（设置 configUrl，默认心魔 yw.json，20 个 MacCMS 站），只使用其中 type=1 的 MacCMS（苹果CMS）站点——纯 JSON 接口，直接解析播放；配置里 type=3（csp_*）站点依赖附带的 Android spider jar，本插件不运行任何第三方代码，一律忽略（直播 / 豆瓣 / B 站等因此不可用）。播放地址不是直链时，自动依次尝试配置里的解析器（parses：JSON 解析接口 + 网页正则提取 + 302 直连；JS 驱动的解析页可能失败）。在线页“站点”下拉切换配置里的资源站，分类与搜索只作用于当前站；影片点开即播（自动选 m3u8 线路），多集影片从条目菜单「打开专辑」选集；播放器「线路」菜单列出本站其他播放源；「换源」在其他站按片名搜索；粘贴 m3u8 / mp4 直链或可解析的播放页直接播放。怪癖：部分采集站仅限国内网络访问；各站片库与影片 ID 不同，同一影片在不同站是不同条目；无播放记录 / 续播；无清晰度选择；配置缓存 6 小时（拉取失败时用旧缓存），详情缓存 30 分钟。',
   type: 'video',
   userVariables: [
     {key: 'configUrl', name: 'TVBox 配置地址', hint: 'TVBox 盒子配置的 JSON 地址（含 sites 数组；默认心魔 yw.json）。只读取其中 type=1 的 MacCMS 站点；type=3（spider jar）站点一律忽略'}
@@ -309,12 +453,21 @@ var plugin = {
     for (i = 0; i < d.list.length; i++) items.push(tbVodItem(d.list[i], site));
     return {items: items, hasMore: p < Number(d.pagecount || 1)};
   },
-  // Direct stream links only (m3u8 / ts / flv / mp4). Page / id links belong to mm.video.cms,
-  // which shares the same MacCMS protocol; anything else falls back to the host's search.
+  // Direct stream links (m3u8 / ts / flv / mp4) play as-is; other http pages go through the
+  // config's parse chain (v1.1). Id / page links without a usable parse belong to mm.video.cms
+  // or the host's search -- they throw here so the host can fall back.
   resolveUrl: function (text) {
     var value = tbTrim(text);
     if (!value) throw new Error('请粘贴链接');
-    if (/^https?:\/\//i.test(value) && /\.(m3u8|ts|flv|mp4)([?#]|$)/i.test(value.split(/[?#]/)[0])) {
+    if (/^https?:\/\//i.test(value)) {
+      if (!tbIsStream(value)) {
+        if (!tbCfgParses(Date.now()).length) throw new Error('无法识别的链接：' + value);
+        var px = tbParseChain(value, Date.now(), null, 0);
+        if (px && (px.stream || tbIsStream(px.url))) {
+          return {kind: 'song', song: {id: px.url, title: tbHost(value), artist: '解析流', artwork: '', duration: 0, extra: {kind: 'tvb-url', url: px.url, hdr: px.headers}}};
+        }
+        throw new Error('无法解析该页面（配置无可用解析结果）：' + value);
+      }
       var seg = value.split(/[?#]/)[0].split('/').pop() || '';
       var title = seg;
       try {title = decodeURIComponent(seg);} catch (e) { /* keep raw */ }
@@ -368,7 +521,17 @@ var plugin = {
       }
     }
     if (!url) throw new Error('播放地址无效');
+    var px = null, k;
+    if (!tbIsStream(url)) { // page / jx link: run the config's parse chain (parses)
+      px = tbParseChain(url, now, site ? site.flags : null, 0);
+      if (px) url = px.url;
+      else if (tbCfgParses(now).length) throw new Error('播放地址需要解析，配置的解析器全部失败：' + tbHost(url));
+      else console.warn('播放地址不是直链，配置也没有解析器，直接交给播放器：' + tbHost(url)); // pass through (extension-less streams exist)
+    }
     var res = {url: url, kind: 'video', headers: {'User-Agent': TB_UA, Accept: '*/*'}, backupUrls: []};
+    if (px) for (k in px.headers) if (Object.prototype.hasOwnProperty.call(px.headers, k)) res.headers[k] = px.headers[k];
+    var eh = ex.hdr; // pasted + parsed link (resolveUrl) keeps its parser headers
+    if (eh) for (k in eh) if (Object.prototype.hasOwnProperty.call(eh, k)) res.headers[k] = eh[k];
     if (line) res.line = line;
     if (eps && eps.length > 1) { // other play sources at the same episode: help old hosts without lines
       for (i = 0; i < eps.length; i++) {
