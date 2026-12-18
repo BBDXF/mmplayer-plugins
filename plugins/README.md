@@ -1,6 +1,6 @@
 # Plugins
 
-Twenty-six plugins, each a **single self-contained `.js` file** — some ported from [andyplayer](https://github.com/), some new: 4 lyrics, 18 music, 4 videos. Release packages do not include them; copy the files you want into `<dataDir>/plugins` (or `<exe dir>/plugins`).
+Twenty-seven plugins, each a **single self-contained `.js` file** — some ported from [andyplayer](https://github.com/), some new: 4 lyrics, 18 music, 5 videos. Release packages do not include them; copy the files you want into `<dataDir>/plugins` (or `<exe dir>/plugins`).
 The plugin spec and examples are on the `main` branch: [PLUGIN-SPEC.md](https://github.com/BBDXF/mmplayer-plugins/blob/main/PLUGIN-SPEC.md).
 
 ## Lyrics
@@ -27,6 +27,7 @@ The plugin spec and examples are on the `main` branch: [PLUGIN-SPEC.md](https://
 | `video-invidious.js` | `mm.video.invidious` | video | YouTube via public Invidious instances: trending / popular / keyword search, watch / playlist link resolving; DASH picture + audio streams (external audio track) with quality tiers, muxed fallback, Piped last resort; instance failover with health memory, optional custom instances via settings (tried first), 45-min response cache | Invidious / Piped |
 | `video-live.js` | `mm.video.live` | video | Live TV (IPTV): four built-in, regularly updated GitHub channel lists (综合精选 / 央视卫视 / 精选目录 / 联通高清) browsable by source & group, channel-name search; same-name channels across lists become lines (线路) of one channel, switchable in the player; paste an M3U URL to browse it, an m3u8 / ts stream URL to play it directly, or a channel name to jump to it; custom M3U URL via settings; 24-h list cache with stale fallback + jsdelivr mirror | fanmingming/live (GitHub) |
 | `video-cms.js` | `mm.video.cms` | video | MacCMS V10 resource sites: 7 built-in sites (量子 / 非凡 / 电影天堂 / 光速 / 素博 / 暴风 / 极速), each a separate resource switched with the online page's site dropdown, category browsing + keyword search (current site); item ids carry the site; the 线路 menu lists the site's play sources, the host's 换源 searches the other sites by title; paste stream / detail links or vod ids; extra sites via settings |
+| `video-tvbox.js` | `mm.video.tvbox` | video | TVBox box-config player: reads a TVBox config JSON (default gaotianliuyun/gao @ 0827, `configUrl` in settings) and uses only its **type 1 MacCMS sites** — plain JSON APIs parsed directly (same protocol as `mm.video.cms`); the config's type 3 (`csp_*`) sites need its Android spider jar and are **ignored** — no third-party code is ever run (live / douban / bili entries therefore unavailable); per-site source dropdown, category browse + keyword search (current site), the 线路 menu lists the site's play sources, the host's 换源 searches the other sites by title; paste m3u8 / mp4 stream links | gaotianliuyun/gao config + its type 1 sites (change over time) |
 
 The single-platform plugins that the hub replaces (netease / netease-ex / kuwo / kugou / qqmusic) and a few rarely used ones (5sing, audius, ccmixter, fma, internetarchive, jamendo, wikimedia) were moved to `plugins/archive/`; they are no longer listed in the official repository but still work if installed by URL.
 
@@ -70,6 +71,7 @@ https://raw.githubusercontent.com/BBDXF/mmplayer-plugins/mmplayer-ex/plugins/vid
 https://raw.githubusercontent.com/BBDXF/mmplayer-plugins/mmplayer-ex/plugins/video-invidious.js
 https://raw.githubusercontent.com/BBDXF/mmplayer-plugins/mmplayer-ex/plugins/video-live.js
 https://raw.githubusercontent.com/BBDXF/mmplayer-plugins/mmplayer-ex/plugins/video-cms.js
+https://raw.githubusercontent.com/BBDXF/mmplayer-plugins/mmplayer-ex/plugins/video-tvbox.js
 ```
 
 - Disable / remove: switch the plugin off in the app's plugin page, or delete the file.
