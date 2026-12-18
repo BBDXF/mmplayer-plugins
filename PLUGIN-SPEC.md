@@ -1,4 +1,4 @@
-> 本文是 **MMPlayerEx**（音乐 + 视频播放器）的插件规范。三类插件的可运行示例见 [`examples/`](examples/)。
+> 本文是 **MMPlayerEx**（音乐 + 视频播放器）的插件规范。各类型插件的可运行示例见 [`examples/`](examples/)。
 > MMPlayer（纯音乐版）使用其中 music / lyrics 的子集（不含 `video`、`kind`、`audioUrl`）。
 
 # 插件规范（音频 / 视频）v3
@@ -179,15 +179,16 @@ getMediaSource: function (item, qualityId, lineId) {
 - **`video-bilibili.js`**：按 v2 新写，返回 `kind:'video'`、`url` + `audioUrl`、`quality`、`mime`。
 - 对宿主：新增字段全部可选；缺省 `kind` 时按插件 `type` 推断，旧版宿主会忽略不认识的字段，不会因此出错。
 
-## 11. 三类插件 demo（`examples/`）
+## 11. 插件 demo（`examples/`）
 
-三个文件都能直接运行，每一行都有注释，重点看结构和返回值：
+四个文件都能直接运行，每一行都有注释，重点看结构和返回值：
 
 | 文件 | `type` | 实现的函数 | 讲什么 |
 |---|---|---|---|
 | [`demo-music.js`](examples/demo-music.js) | `music` | 推荐、搜索、专辑详情、音质、取流 | 清单字段；条目 `item` / 合集 `album` / 结果 `{items, albums, hasMore}`；`getMediaSource` 各字段 |
 | [`demo-video.js`](examples/demo-video.js) | `video` | 推荐、搜索、清晰度、线路、取流 | 与音乐插件的唯一差别：`type` 与 `getMediaSource`——单条混合流只给 `url`，画面 / 音频分离给 `url` + `audioUrl`；`getLines` + `lineId` 线路切换（2 条假线路）与 `mirrors` 镜像约定 |
 | [`demo-lyrics.js`](examples/demo-lyrics.js) | `lyrics` | `searchLyrics`、`getLyricById` | 候选结构 `[{id,title,artist,...}]` 与 LRC 文本；宿主的自动 / 手动匹配流程 |
+| [`demo-hub.js`](examples/demo-hub.js) | `hub` | `getHome`、`homeAction`、聚合 `search` | 首页聚合插件（§12）：分区 / 指令 / 桥接 `plugins.list` / `plugins.call` 的用法与限制；依赖缺失时的优雅降级 |
 
 **整体结构（三类通用）**：`var plugin = { 清单字段, 函数… }`，函数全部同步，`throw new Error('原因')` 报错。
 
@@ -273,3 +274,5 @@ hub 的 `search` fan-out 到多个插件并合并。返回的每个条目（及�
 - `action` 自描述（生成指令所需数据一次带全），`homeAction` 无需重新联网取数。
 - 参考实现（`mmplayer-ex` 分支）：`video-home.js`（豆瓣热播 + TVBox 站点推荐 + B 站热门 + 跨站聚合搜索）、
   `music-home.js`（歌单推荐 + B 站音乐 + 电台 + 跨源聚合搜索）。
+- 教学 demo：[`examples/demo-hub.js`](examples/demo-hub.js)（逐行注释，含桥接限制与依赖缺失降级）；
+  发布前清单见 [`examples/README.md`](examples/README.md) 的「发布你的 Hub」。
