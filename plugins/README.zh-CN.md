@@ -1,6 +1,6 @@
 # 插件
 
-27 个插件，每个都是**单文件、自包含的 `.js`**——部分从 [andyplayer](https://github.com/) 移植，部分为新写：歌词 4 个，音乐 18 个，视频 5 个。发布包不含这些插件；把需要的文件复制到 `<数据目录>/plugins`（或 `<程序目录>/plugins`）。
+28 个插件，每个都是**单文件、自包含的 `.js`**——部分从 [andyplayer](https://github.com/) 移植，部分为新写：歌词 4 个，音乐 18 个，视频 6 个。发布包不含这些插件；把需要的文件复制到 `<数据目录>/plugins`（或 `<程序目录>/plugins`）。
 插件规范与示例见 `main` 分支：[PLUGIN-SPEC.md](https://github.com/BBDXF/mmplayer-plugins/blob/main/PLUGIN-SPEC.md)。
 
 ## 歌词
@@ -28,6 +28,7 @@
 | `video-live.js` | `mm.video.live` | 视频 | IPTV 直播：内置四份 GitHub 持续更新的频道表（综合精选 / 央视卫视 / 精选目录 / 联通高清），按来源与分组浏览、频道名搜索；同名频道跨列表合并为同一频道的线路（播放器「线路」按钮切换）；粘贴 M3U 地址当频道表、m3u8 / ts 流地址直接播放、频道名直接定位；设置可配自定义 M3U 地址；频道表缓存 24 小时 + 旧缓存兜底 + jsdelivr 镜像 | fanmingming/live（GitHub） |
 | `video-cms.js` | `mm.video.cms` | 视频 | MacCMS V10 影视站：内置 7 个站（量子 / 非凡 / 电影天堂 / 光速 / 素博 / 暴风 / 极速），每个站是独立资源，在线页的站点下拉切换站点，分类浏览 + 关键词搜索（当前站）；条目 id 带站点；「线路」菜单列出本站播放源和其他站（按片名搜索匹配）；粘贴流地址、详情页链接或影片 ID 直接打开；设置可加额外站点 |
 | `video-tvbox.js` | `mm.video.tvbox` | 视频 | TVBox 盒子配置影视：读取 TVBox 配置 JSON（默认心魔 yw.json，20 个 MacCMS 站，设置可换），只用其中 **type=1 的 MacCMS 站点**——纯 JSON 接口直接解析（协议同 video-cms）；配置里 type=3（csp_*）站点依赖其 Android spider jar，本插件**一律忽略、不运行任何第三方代码**（直播 / 豆瓣 / B 站等条目因此不可用）；播放地址非直链时依次尝试配置里的**解析器（parses）**——JSON 解析接口、网页正则提取、302 直连（JS 驱动的解析页可能失败）；站点下拉切换资源站、分类浏览 + 关键词搜索（当前站）、「线路」菜单列出本站播放源、「换源」按片名在其他站搜索；粘贴 m3u8 / mp4 直链或可解析的播放页直接播放 | 心魔 yw.json（yw88075/tvbox）及其 type=1 站点（设置可换） |
+| `video-douban.js` | `mm.video.douban` | 视频 | 豆瓣榜单（只做发现）：分类 电影（华语 / 欧美 / 动画 / 高分 / 经典）+ 剧集（美剧 / 英剧 / 日剧 / 韩剧 / 综艺），顶部即「热门」，条目带豆瓣评分 / 海报 / 集数；点开影片自动在内置的 7 个 MacCMS 资源站（与 video-cms 相同）按片名搜索并播放第一个可直接播放的 m3u8 / mp4 直链，多集影片可「打开专辑」选集；搜索框 = 豆瓣关键词检索。局限：豆瓣接口为非官方 JSON 接口，可能限流；直接播放命中的第一集（换集用专辑）；只有网页播放地址的影片会提示而不解析（此类影片请用 TVBox 影视插件并配置解析器） | movie.douban.com 非官方 JSON 接口 |
 
 被聚合替代的单平台插件（netease / netease-ex / kuwo / kugou / qqmusic）和几个很少用的源（5sing、audius、ccmixter、fma、internetarchive、jamendo、wikimedia）已移到 `plugins/archive/`：不再出现在官方插件列表里，但用 URL 安装仍可使用。
 
@@ -72,6 +73,7 @@ https://raw.githubusercontent.com/BBDXF/mmplayer-plugins/mmplayer-ex/plugins/vid
 https://raw.githubusercontent.com/BBDXF/mmplayer-plugins/mmplayer-ex/plugins/video-live.js
 https://raw.githubusercontent.com/BBDXF/mmplayer-plugins/mmplayer-ex/plugins/video-cms.js
 https://raw.githubusercontent.com/BBDXF/mmplayer-plugins/mmplayer-ex/plugins/video-tvbox.js
+https://raw.githubusercontent.com/BBDXF/mmplayer-plugins/mmplayer-ex/plugins/video-douban.js
 ```
 
 - 禁用 / 移除：在应用的插件页关闭对应插件，或删除文件。
